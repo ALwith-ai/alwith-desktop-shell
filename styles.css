@@ -145,6 +145,8 @@ html[data-desktop-backdrop="native"] #root {
 /* The leading screen (U's `.main-screen-leading`): the 48px rail, then the page it selected. */
 .desktop-shell-leading {
   display: flex;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   min-height: 0;
 }
