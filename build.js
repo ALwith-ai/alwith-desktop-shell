@@ -127,13 +127,18 @@ export default ${JSON.stringify(`/${iconName}`)};
       beforeBuildCommand: "bun run stage && bun run build"
     },
     // The asset protocol serves local skill icons and plugin screenshots from the Codex home (the toolbox), plus Vibemon assets with auth.
+    // A glob does not enter hidden directories, and Codex keeps its system skills in one, so that one is named.
     app: {
       windows: [desktopWindow(c)],
       security: {
         csp: null,
         assetProtocol: {
           enable: true,
-          scope: ["$HOME/.codex/**", ...(c.modules.includes("auth") ? ["$APPDATA/vibemon/**"] : [])]
+          scope: [
+            "$HOME/.codex/**",
+            "$HOME/.codex/skills/.system/**",
+            ...(c.modules.includes("auth") ? ["$APPDATA/vibemon/**"] : [])
+          ]
         }
       }
     },

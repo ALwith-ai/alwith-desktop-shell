@@ -53,7 +53,7 @@ test("brand configuration preserves user pages and uses a valid binary name", as
     // The precompiled extension host ships in resources/native for every app; the Codex home is served for the toolbox.
     expect(bare.bundle.resources["resources/native"]).toBe("native")
     expect(bare.bundle.resources["resources/adapter"]).toBe("adapter")
-    expect(bare.app.security.assetProtocol.scope).toEqual(["$HOME/.codex/**"])
+    expect(bare.app.security.assetProtocol.scope).toEqual(["$HOME/.codex/**", "$HOME/.codex/skills/.system/**"])
     await writeFile(join(root, "alwith.app.json"), JSON.stringify({ ...config, icon: "../outside.svg" }))
     await expect(configureProject(root, { icons: false })).rejects.toThrow("escapes")
   } finally {

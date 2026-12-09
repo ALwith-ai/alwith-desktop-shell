@@ -1,6 +1,6 @@
 {
   "name": "@alwith/module-desktop-shell",
-  "version": "0.6.16",
+  "version": "0.6.17",
   "type": "module",
   "license": "AGPL-3.0-only",
   "files": [
@@ -23,6 +23,8 @@
     "build.d.ts",
     "stage.js",
     "stage.d.ts",
+    "independence.js",
+    "independence.d.ts",
     "theme.css",
     "react.js",
     "react.d.ts",
@@ -76,6 +78,10 @@
     "./stage": {
       "types": "./stage.d.ts",
       "import": "./stage.js"
+    },
+    "./independence": {
+      "types": "./independence.d.ts",
+      "import": "./independence.js"
     },
     "./theme.css": "./theme.css",
     "./react": {

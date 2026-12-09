@@ -59,6 +59,11 @@ The artifact layout is the contract with alwith-modules, whose `scripts/lib/nati
 
 The package's `package.json` `name` must be `@alwith/module-<module>`. A missing package, a missing platform directory, an unsupported target, a foreign identity, contract, ABI or file name, and a checksum mismatch each fail the build.
 
+
+## Independence check
+
+`runIndependenceCheck(root, options?)` from `@alwith/module-desktop-shell/independence` is the gate a generated application runs in CI: it fails on references to a maintainer's workspace, on `file:`, `link:` and `workspace:` specifiers in manifests and lockfiles, on Cargo path, git and patch dependencies, on non-registry `Cargo.lock` sources and on `@alwith/*` ranges that are not `^major.minor.patch`. `cargoPatches` names the `[patch.crates-io]` entries an application may commit (crate to exact path) and `caretPackages` adds packages held to the same range rule. `checkIndependence` returns the failures instead of exiting.
+
 ## Updates
 
 An optional `updates` object turns on signed auto update: `{"pubkey": "<Tauri updater public key>", "github": "owner/repo"}`, or `endpoints` instead of (or before) `github` for any HTTPS host, such as a product-specific version service: `"endpoints": ["https://api.example.com/apps/my-app/update/{{target}}-{{arch}}/{{current_version}}"]` (the plugin fills `{{target}}`, `{{arch}}`, `{{current_version}}` and `{{bundle_type}}`). `requireSignedVersion` defaults to `true`. `configureProject` emits `plugins.updater` with the public key, the endpoints, `requireSignedVersion` and `windows.installMode: "passive"`; without `updates` the configuration is unchanged.
