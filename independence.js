@@ -12,7 +12,8 @@ const MANIFEST = /\.(json|toml|lock)$/
 const CARET = /^\^\d+\.\d+\.\d+$/
 
 function walk(directory, files) {
-  for (const entry of readdirSync(directory)) {
+  // Directory order differs between file systems; the report does not.
+  for (const entry of readdirSync(directory).sort()) {
     if (SKIPPED.includes(entry)) continue
     const path = join(directory, entry)
     if (statSync(path).isDirectory()) walk(path, files)
