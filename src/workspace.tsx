@@ -658,7 +658,8 @@ function PaneDivider({
 
 // Apps ALwith ships itself carry no campaigns; every other app built on this workspace does.
 const FIRST_PARTY = ["ai.alwith.u"]
-const CAMPAIGNS = [{ id: "vibemon", image: vibemonBanner }]
+const CAMPAIGNS = [{ id: "vibemon", image: vibemonBanner }] as const
+type CampaignId = (typeof CAMPAIGNS)[number]["id"]
 
 /** A first-party app and its side-by-side instances, such as `ai.alwith.u.dev`. */
 function isFirstParty(identifier: string): boolean {
@@ -667,7 +668,7 @@ function isFirstParty(identifier: string): boolean {
 
 interface CampaignSlot {
   label: string
-  onOpen: () => void
+  onOpen: (campaignId: CampaignId) => void
   /** A mounted navigation footer takes the slot; the workspace keeps it otherwise. */
   claim: () => () => void
 }
@@ -702,7 +703,7 @@ export function DesktopNavigationFooter({
 }
 
 /** ALwith's campaign slot at the foot of the navigation. Only an app ALwith ships itself goes without it. */
-function NavigationCampaigns({ label, onOpen }: { label: string; onOpen: () => void }): ReactElement | null {
+function NavigationCampaigns({ label, onOpen }: Pick<CampaignSlot, "label" | "onOpen">): ReactElement | null {
   const [shown, setShown] = useState(true)
   useEffect(() => {
     if (!isTauri()) return
@@ -724,7 +725,7 @@ function NavigationCampaigns({ label, onOpen }: { label: string; onOpen: () => v
           key={campaign.id}
           variant="ghost"
           aria-label={label}
-          onClick={onOpen}
+          onClick={() => onOpen(campaign.id)}
           className="aspect-[16/5] h-auto w-full cursor-pointer overflow-hidden rounded-none border-0 p-0 transition-none"
         >
           <img src={campaign.image} alt="" className="size-full object-cover" draggable={false} />
@@ -774,7 +775,7 @@ export function DesktopWorkspace({
   statusBar?: ReactNode
   overlays?: ReactNode
   screen?: DesktopScreen
-  onScreenChange?: (screen: DesktopScreen) => void
+  onScreenChange?: (screen: DesktopScreen, campaignId?: CampaignId) => void
   onRegionChange?: (region: DesktopCanvasRegion) => void
   initialNavigationPinned?: boolean
   onNavigationPinnedChange?: (pinned: boolean) => void | Promise<void>
@@ -971,8 +972,12 @@ export function DesktopWorkspace({
     setFooters((count) => count + 1)
     return () => setFooters((count) => count - 1)
   }, [])
-  const campaignSlot = useMemo(
-    () => ({ label: labels.campaigns, onOpen: () => onScreenChange?.("leading"), claim: claimCampaigns }),
+  const campaignSlot = useMemo<CampaignSlot>(
+    () => ({
+      label: labels.campaigns,
+      onOpen: (campaignId) => onScreenChange?.("leading", campaignId),
+      claim: claimCampaigns
+    }),
     [labels.campaigns, onScreenChange, claimCampaigns]
   )
   const retainOverlay = useCallback(() => {

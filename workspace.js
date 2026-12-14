@@ -525,7 +525,7 @@ function NavigationCampaigns({ label, onOpen }) {
     children: CAMPAIGNS.map((campaign) => jsx_w77yafs4(Button, {
       variant: "ghost",
       "aria-label": label,
-      onClick: onOpen,
+      onClick: () => onOpen(campaign.id),
       className: "aspect-[16/5] h-auto w-full cursor-pointer overflow-hidden rounded-none border-0 p-0 transition-none",
       children: jsx_w77yafs4("img", {
         src: campaign.image,
@@ -705,7 +705,11 @@ export function DesktopWorkspace({
     setFooters((count) => count + 1);
     return () => setFooters((count) => count - 1);
   }, []);
-  const campaignSlot = useMemo(() => ({ label: labels.campaigns, onOpen: () => onScreenChange?.("leading"), claim: claimCampaigns }), [labels.campaigns, onScreenChange, claimCampaigns]);
+  const campaignSlot = useMemo(() => ({
+    label: labels.campaigns,
+    onOpen: (campaignId) => onScreenChange?.("leading", campaignId),
+    claim: claimCampaigns
+  }), [labels.campaigns, onScreenChange, claimCampaigns]);
   const retainOverlay = useCallback(() => {
     overlayCount.current += 1;
     panel.current?.parentElement?.setAttribute("data-popup-open", "");

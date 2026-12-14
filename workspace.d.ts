@@ -108,7 +108,7 @@ export declare function DesktopWorkspace(props: {
   /** Rendered after the canvas, inside the sidebar provider (dialogs, palettes). */
   overlays?: ReactNode
   screen?: DesktopScreen
-  onScreenChange?: (screen: DesktopScreen) => void
+  onScreenChange?: (screen: DesktopScreen, campaignId?: "vibemon") => void
   /** The region the canvas settled on: leading, trailing or a pane ID. */
   onRegionChange?: (region: DesktopCanvasRegion) => void
   initialNavigationPinned?: boolean
