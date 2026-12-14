@@ -35,6 +35,7 @@ export interface DesktopPane {
 }
 export type DesktopWorkspaceLabels = DesktopNavigationLabels
 export interface DesktopCanvas {
+  restoreSplit?: ReadonlyMap<string, () => void>
   /** Regions on the current Atlas page, in canvas order. */
   visibleRegions: readonly string[]
   viewportWidth: number

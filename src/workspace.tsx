@@ -228,6 +228,7 @@ const NAVIGATION_WIDTH = desktopDefaults.navigationWidth
 const NAVIGATION_PEEK = NAVIGATION_WIDTH - desktopDefaults.gutter
 
 export interface DesktopCanvas {
+  restoreSplit?: ReadonlyMap<string, () => void>
   /** Regions on the current Atlas page, in canvas order. */
   visibleRegions: readonly string[]
   viewportWidth: number
@@ -558,8 +559,26 @@ function useWorkspaceCanvas({
     }
   }
 
+  const restoreSplit = useMemo(() => {
+    const actions = new Map<string, () => void>()
+    for (const pane of panes) {
+      const id = pane.id
+      const width = requested[id]
+      if (pane.hidden || pane.maximized || width === undefined || width <= 0 || width >= (pane.min ?? MIN_BLOCK_WIDTH))
+        continue
+      actions.set(id, () => {
+        setRequested((current) => {
+          const next = { ...current }
+          delete next[id]
+          return next
+        })
+      })
+    }
+    return actions
+  }, [panes, requested])
   const context = useMemo<Omit<DesktopCanvas, "movePane">>(
     () => ({
+      restoreSplit,
       viewportWidth,
       budget: screenWidth,
       visibleRegions,
@@ -568,7 +587,7 @@ function useWorkspaceCanvas({
       moving,
       navigate
     }),
-    [viewportWidth, screenWidth, visibleRegions, region, moving, navigate]
+    [restoreSplit, viewportWidth, screenWidth, visibleRegions, region, moving, navigate]
   )
   return {
     ref,

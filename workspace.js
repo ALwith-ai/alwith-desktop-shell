@@ -389,7 +389,25 @@ function useWorkspaceCanvas({
       setDragging(null);
     }
   };
+  const restoreSplit = useMemo(() => {
+    const actions = new Map;
+    for (const pane of panes) {
+      const id = pane.id;
+      const width = requested[id];
+      if (pane.hidden || pane.maximized || width === undefined || width <= 0 || width >= (pane.min ?? MIN_BLOCK_WIDTH))
+        continue;
+      actions.set(id, () => {
+        setRequested((current) => {
+          const next = { ...current };
+          delete next[id];
+          return next;
+        });
+      });
+    }
+    return actions;
+  }, [panes, requested]);
   const context = useMemo(() => ({
+    restoreSplit,
     viewportWidth,
     budget: screenWidth,
     visibleRegions,
@@ -397,7 +415,7 @@ function useWorkspaceCanvas({
     trailingActive: region === "trailing",
     moving,
     navigate
-  }), [viewportWidth, screenWidth, visibleRegions, region, moving, navigate]);
+  }), [restoreSplit, viewportWidth, screenWidth, visibleRegions, region, moving, navigate]);
   return {
     ref,
     sizes,
