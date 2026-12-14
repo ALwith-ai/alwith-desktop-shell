@@ -436,6 +436,9 @@ html[data-window-backdrop="acrylic"]
   --radius: 10px;
   position: absolute;
   display: flex;
+  height: var(--main-titlebar-height);
+  align-items: center;
+  padding-inline: 4px;
   top: 0;
   left: var(--sidebar-toggle-left);
   z-index: 31;
