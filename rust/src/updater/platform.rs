@@ -70,6 +70,7 @@ impl PluginPlatform {
     fn client(&self, update: &Update) -> Result<reqwest::Client, String> {
         // The plugin's TLS backend has no built-in provider; the plugin installs this one too.
         if rustls::crypto::CryptoProvider::get_default().is_none() {
+            #[expect(deprecated, reason = "tauri-plugin-updater installs this same provider; follow it when it changes")]
             let _ = rustls::crypto::ring::default_provider().install_default();
         }
         let config = self.app.config().plugins.0.get("updater");
