@@ -1,6 +1,6 @@
 import { Button } from "@nyssance/shadcn/vega/components/ui/button"
 import { ArrowRightIcon, LoaderCircleIcon, RocketIcon } from "lucide-react"
-import { useCallback, useEffect, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { jsx as jsx_w77yafs4, jsxs as jsxs_eh6c78nj } from "react/jsx-runtime"
 
 import { checkForUpdates, confirmDialog, getUpdaterState, installUpdateAndRelaunch, onUpdaterState } from "./native.js"
@@ -166,14 +166,19 @@ export function useDesktopUpdater({ autoPrompt = false, labels: labelOverrides, 
   const language = (typeof navigator === "undefined" ? undefined : navigator.language) ?? "en"
   const labels = { ...desktopUpdateLabels(language), ...labelOverrides }
   if (autoPrompt) updater.setLabels(labels)
+  const startErrorSink = useRef(onError)
+  useLayoutEffect(() => {
+    startErrorSink.current = onError
+  })
   useEffect(() => {
-    updater.start(autoPrompt).catch(onError)
+    updater.start(autoPrompt).catch(startErrorSink.current)
   }, [autoPrompt])
-  const check = useCallback(() => updater.check().catch(onError), [])
-  const confirmInstallAndRelaunch = useCallback(() => {
+  const [checkErrorSink] = useState(() => onError)
+  const check = useCallback(() => updater.check().catch(checkErrorSink), [checkErrorSink])
+  const confirmInstallAndRelaunch = () => {
     updater.setLabels(labels)
     return updater.confirmInstallAndRelaunch()
-  }, [labels])
+  }
   return {
     ...current,
     labels,

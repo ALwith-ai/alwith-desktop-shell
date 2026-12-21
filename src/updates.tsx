@@ -1,5 +1,13 @@
 import { ArrowRightIcon, LoaderCircleIcon, RocketIcon } from "lucide-react"
-import { type ReactElement, useCallback, useEffect, useSyncExternalStore } from "react"
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from "react"
 
 import { Button } from "@/components/ui/button"
 
@@ -252,15 +260,23 @@ export function useDesktopUpdater({
   const language = (typeof navigator === "undefined" ? undefined : navigator.language) ?? "en"
   const labels = { ...desktopUpdateLabels(language), ...labelOverrides }
   if (autoPrompt) updater.setLabels(labels)
+  // The mirror reports to the error sink of the render that started it; a later sink does not restart it.
+  const startErrorSink = useRef(onError)
+  useLayoutEffect(() => {
+    startErrorSink.current = onError
+  })
   useEffect(() => {
-    updater.start(autoPrompt).catch(onError)
+    updater.start(autoPrompt).catch(startErrorSink.current)
     // Labels and the error sink are read when the prompt opens; they do not restart the mirror.
   }, [autoPrompt])
-  const check = useCallback(() => updater.check().catch(onError), [])
-  const confirmInstallAndRelaunch = useCallback(() => {
+  // `check` keeps its identity and the error sink of the first render.
+  const [checkErrorSink] = useState(() => onError)
+  const check = useCallback(() => updater.check().catch(checkErrorSink), [checkErrorSink])
+  // The labels are rebuilt on every render, so this callback is too.
+  const confirmInstallAndRelaunch = () => {
     updater.setLabels(labels)
     return updater.confirmInstallAndRelaunch()
-  }, [labels])
+  }
   return {
     ...current,
     labels,

@@ -84,7 +84,7 @@ export function arrangePanes<Pane extends Pick<DesktopPane, "id" | "movable">>(
     .filter(({ pane }) => pane.movable)
     .sort((a, b) => rank(a.pane) - rank(b.pane) || a.index - b.index)
   let next = 0
-  return panes.map((pane) => (pane.movable ? movable[next++]!.pane : pane))
+  return panes.map((pane) => (pane.movable ? movable[next++].pane : pane))
 }
 
 /** The movable panes' order after moving `id` to `target`'s position; the panes between shift by one. */
@@ -269,7 +269,7 @@ function groupRegion(
     (preferred && names.includes(preferred) ? preferred : undefined) ??
     paneIds.find((id) => names.includes(id)) ??
     (["trailing", "leading"] as const).find((name) => names.includes(name)) ??
-    paneIds[0]!
+    paneIds[0]
   )
 }
 
@@ -307,7 +307,7 @@ function useWorkspaceCanvas({
   const [viewportWidth, setViewportWidth] = useState(0)
   const paneIds = panes.map((pane) => pane.id)
   // The main screen starts on the first screen after the navigation.
-  const first = panes.find((pane) => !pane.hidden)?.id ?? paneIds[0]!
+  const first = panes.find((pane) => !pane.hidden)?.id ?? paneIds[0]
   // Widths the user dragged resizable panes to, by pane ID.
   const [requested, setRequested] = useState<Record<string, number>>({})
   const [region, setRegion] = useState<DesktopCanvasRegion>(screen === "leading" ? "leading" : first)
@@ -324,6 +324,7 @@ function useWorkspaceCanvas({
     () => root.current?.closest("[data-main-screen]")?.querySelector<HTMLElement>(".main-window-statusbar") ?? null,
     []
   )
+  const { pages: pagesLabel, page: pageLabel, overview: overviewLabel } = labels
   const {
     ref: atlasRef,
     atlas: api,
@@ -334,8 +335,8 @@ function useWorkspaceCanvas({
         direction: initialDirection,
         insetTop,
         initialRegion: screen === "leading" ? "leading" : first,
-        pagination: { container: statusbar, label: labels.pages, pageLabel: (index: number) => labels.page(index + 1) },
-        overview: { footer: statusbar, label: labels.overview },
+        pagination: { container: statusbar, label: pagesLabel, pageLabel: (index: number) => pageLabel(index + 1) },
+        overview: { footer: statusbar, label: overviewLabel },
         manageInert: false,
         navigationPinned: pinned,
         hoverNavigation: screen === "main",
@@ -349,18 +350,7 @@ function useWorkspaceCanvas({
           flushSync(() => setViewportWidth(node.clientWidth))
         }
       }),
-      [
-        initialDirection,
-        insetTop,
-        screen,
-        first,
-        labels.pages,
-        labels.page,
-        labels.overview,
-        statusbar,
-        pinned,
-        trackpad
-      ]
+      [initialDirection, insetTop, screen, first, pagesLabel, pageLabel, overviewLabel, statusbar, pinned, trackpad]
     )
   )
   const ref = useCallback(
@@ -420,7 +410,13 @@ function useWorkspaceCanvas({
   // returns to the screen it shares.
   const layoutKey = panes.map((pane) => `${pane.id}:${pane.hidden === true}:${pane.maximized === true}`).join(",")
   const previousPanes = useRef(panes)
+  // The effect below runs when the layout key changes and reads the panes and widths of that same render.
+  const layout = useRef({ panes, requested })
   useLayoutEffect(() => {
+    layout.current = { panes, requested }
+  })
+  useLayoutEffect(() => {
+    const { panes, requested } = layout.current
     const before = new Map(previousPanes.current.map((pane) => [pane.id, pane]))
     previousPanes.current = panes
     const forget = panes.filter((pane) => pane.hidden || pane.maximized).map((pane) => pane.id)
@@ -430,7 +426,6 @@ function useWorkspaceCanvas({
       (pane) => !pane.hidden && pane.maximized && before.has(pane.id) && !before.get(pane.id)!.maximized
     )
     if (changed) pending.current = { region: changed.id, animate: true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutKey])
 
   const settle = useCallback((next: DesktopCanvasRegion) => {
@@ -448,7 +443,7 @@ function useWorkspaceCanvas({
       const find = (name: DesktopCanvasRegion | undefined): number =>
         geometry.groups.findIndex((group) =>
           group.some(
-            (item) => geometry.regions[item]?.dataset.atlasRegion === name && geometry.regions[item]!.offsetWidth > 0
+            (item) => geometry.regions[item]?.dataset.atlasRegion === name && geometry.regions[item].offsetWidth > 0
           )
         )
       const candidate =
@@ -513,7 +508,7 @@ function useWorkspaceCanvas({
       (groupRegion(api, api.getGeometry().selected, callbacks.current.paneIds) === "leading")
     )
       return
-    show(screen === "leading" ? "leading" : callbacks.current.paneIds[0]!, true, true)
+    show(screen === "leading" ? "leading" : callbacks.current.paneIds[0], true, true)
   }, [api, screen, show])
 
   const navigate = useCallback(
@@ -820,7 +815,7 @@ export function DesktopWorkspace({
   const [paneOrder, setPaneOrder] = useState<readonly string[]>(initialPaneOrder ?? [])
   const arranged = arrangePanes(panes, paneOrder)
   // The navigation docks beside the first screen after it: the first pane that is not hidden.
-  const first = arranged.find((pane) => !pane.hidden)?.id ?? arranged[0]!.id
+  const first = arranged.find((pane) => !pane.hidden)?.id ?? arranged[0].id
   const labels = { ...defaultLabels(), ...labelOverrides }
   const titlebar = useContext(DesktopTitleBarContext)
   const workspaceControls = useContext(DesktopWorkspaceControlsContext)

@@ -204,6 +204,7 @@ function useWorkspaceCanvas({
     () => root.current?.closest("[data-main-screen]")?.querySelector(".main-window-statusbar") ?? null,
     []
   )
+  const { pages: pagesLabel, page: pageLabel, overview: overviewLabel } = labels
   const {
     ref: atlasRef,
     atlas: api,
@@ -214,8 +215,8 @@ function useWorkspaceCanvas({
         direction: initialDirection,
         insetTop,
         initialRegion: screen === "leading" ? "leading" : first,
-        pagination: { container: statusbar, label: labels.pages, pageLabel: (index) => labels.page(index + 1) },
-        overview: { footer: statusbar, label: labels.overview },
+        pagination: { container: statusbar, label: pagesLabel, pageLabel: (index) => pageLabel(index + 1) },
+        overview: { footer: statusbar, label: overviewLabel },
         manageInert: false,
         navigationPinned: pinned,
         hoverNavigation: screen === "main",
@@ -229,18 +230,7 @@ function useWorkspaceCanvas({
           flushSync(() => setViewportWidth(node.clientWidth))
         }
       }),
-      [
-        initialDirection,
-        insetTop,
-        screen,
-        first,
-        labels.pages,
-        labels.page,
-        labels.overview,
-        statusbar,
-        pinned,
-        trackpad
-      ]
+      [initialDirection, insetTop, screen, first, pagesLabel, pageLabel, overviewLabel, statusbar, pinned, trackpad]
     )
   )
   const ref = useCallback(
@@ -293,7 +283,12 @@ function useWorkspaceCanvas({
   const geometryKey = `${viewportWidth}:${pinned}:${paneIds.map((id) => `${id}=${sizes.panes[id]}`).join(",")}:${sizes.trailing}:${direction}`
   const layoutKey = panes.map((pane) => `${pane.id}:${pane.hidden === true}:${pane.maximized === true}`).join(",")
   const previousPanes = useRef(panes)
+  const layout = useRef({ panes, requested })
   useLayoutEffect(() => {
+    layout.current = { panes, requested }
+  })
+  useLayoutEffect(() => {
+    const { panes, requested } = layout.current
     const before = new Map(previousPanes.current.map((pane) => [pane.id, pane]))
     previousPanes.current = panes
     const forget = panes.filter((pane) => pane.hidden || pane.maximized).map((pane) => pane.id)

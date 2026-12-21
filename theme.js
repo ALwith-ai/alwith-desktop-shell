@@ -70,7 +70,9 @@ export function rememberThemePreference(next) {
   if (!THEMES.includes(next)) return
   try {
     localStorage.setItem(KEY, next)
-  } catch {}
+  } catch {
+    // Storage can be unavailable; the preference then holds for this page only.
+  }
 }
 
 /** Saves and applies the preference here, then tells the other windows. */

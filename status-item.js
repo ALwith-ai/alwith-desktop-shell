@@ -176,19 +176,21 @@ export function DesktopStatusBar({
 }) {
   const [appVersion, setAppVersion] = useState(null)
   const [cli, setCli] = useState(null)
+  const [readCliOnMount] = useState(() => readCli)
+  const [onErrorOnMount] = useState(() => onError)
   useEffect(() => {
     if (!isTauri()) return
     let active = true
     getVersion()
       .then((value) => active && setAppVersion(value))
-      .catch(onError)
-    readCli()
+      .catch(onErrorOnMount)
+    readCliOnMount()
       .then((value) => active && setCli(value))
-      .catch(onError)
+      .catch(onErrorOnMount)
     return () => {
       active = false
     }
-  }, [])
+  }, [readCliOnMount, onErrorOnMount])
   const labels = desktopStatusLabels(typeof navigator === "undefined" ? "en" : navigator.language)
   return jsxs_eh6c78nj(Fragment_8vg9x3sq, {
     children: [

@@ -149,21 +149,23 @@ export function DesktopStatusBar({
 }) {
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [cli, setCli] = useState<DesktopStatusItemProps["cli"]>(null)
+  // Read once per mount, with the reader and the error sink of the first render; the bundled CLI does not change
+  // while the app runs.
+  const [readCliOnMount] = useState(() => readCli)
+  const [onErrorOnMount] = useState(() => onError)
   useEffect(() => {
     if (!isTauri()) return
     let active = true
     void getVersion()
       .then((value) => active && setAppVersion(value))
-      .catch(onError)
-    void readCli()
+      .catch(onErrorOnMount)
+    void readCliOnMount()
       .then((value) => active && setCli(value))
-      .catch(onError)
+      .catch(onErrorOnMount)
     return () => {
       active = false
     }
-    // Read once per mount; the bundled CLI does not change while the app runs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [readCliOnMount, onErrorOnMount])
   const labels = desktopStatusLabels(typeof navigator === "undefined" ? "en" : navigator.language)
   return (
     <>

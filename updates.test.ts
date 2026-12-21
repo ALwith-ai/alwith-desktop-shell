@@ -22,25 +22,25 @@ function fakeIo(initial: DesktopUpdaterState = { type: "idle" }) {
   let installError: Error | null = null
   let onGetState: (() => void) | null = null
   const io: DesktopUpdaterIo = {
-    listen: async (next) => {
+    listen: (next) => {
       handler = next
-      return () => {
+      return Promise.resolve(() => {
         handler = null
-      }
+      })
     },
-    getState: async () => {
+    getState: () => {
       calls.getState++
       onGetState?.()
-      return initial
+      return Promise.resolve(initial)
     },
-    check: async () => initial,
-    install: async (expected) => {
+    check: () => Promise.resolve(initial),
+    install: (expected) => {
       calls.install.push(expected)
-      if (installError) throw installError
+      return installError ? Promise.reject(installError) : Promise.resolve()
     },
-    confirm: async () => {
+    confirm: () => {
       calls.confirm++
-      return confirmAnswer
+      return Promise.resolve(confirmAnswer)
     }
   }
   return {
@@ -72,8 +72,9 @@ test("prepare runs before install, the release is re-checked and finishPreparati
   const updater = createDesktopUpdater(fake.io)
   const order: string[] = []
   updater.configure({
-    prepare: async () => {
+    prepare: () => {
       order.push("prepare")
+      return Promise.resolve()
     },
     finishPreparation: (installed) => order.push(`finish:${installed}`)
   })
@@ -88,7 +89,7 @@ test("a release replaced during preparation is not installed and the error is su
   const updater = createDesktopUpdater(fake.io)
   const finished: boolean[] = []
   updater.configure({
-    prepare: async () => fake.emit(ready("1.1.0", "resigned")),
+    prepare: () => Promise.resolve(fake.emit(ready("1.1.0", "resigned"))),
     finishPreparation: (installed) => finished.push(installed)
   })
   await updater.start()

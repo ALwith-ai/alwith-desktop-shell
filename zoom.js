@@ -37,7 +37,9 @@ function remember(next) {
   try {
     if (next === DEFAULT_LEVEL) localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, String(next))
-  } catch {}
+  } catch {
+    // Storage can be unavailable; the level then holds for this page only.
+  }
 }
 
 /** Native-sized chrome (the sidebar toggle beside the traffic lights) is the inverse of the page zoom. */

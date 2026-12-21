@@ -21,7 +21,7 @@ const CONTRACT = 3
 
 /** Write one platform directory in the layout alwith-modules publishes (scripts/lib/native-artifact.ts). */
 function platformDirectory(directory: string, module: string, platform: string) {
-  const [target, extension] = triples[platform]!
+  const [target, extension] = triples[platform]
   mkdirSync(join(directory, "licenses/dep-1.0.0"), { recursive: true })
   const binary = `${platform.startsWith("win32") ? "" : "lib"}alwith_native_${module.replaceAll("-", "_")}${extension}`
   writeFileSync(join(directory, binary), "fixture binary, never executed")
@@ -62,8 +62,8 @@ function fixture(module = "editor", platforms = ["darwin-arm64", "win32-x64"]) {
     pkg,
     pins,
     platform: (platform: string) => join(pkg, "native", platform),
-    stage: (platform = platforms[0]!, expected?: number) =>
-      stageNativeModule(from, module, triples[platform]![0], join(root, "output"), join(root, "legal"), expected)
+    stage: (platform = platforms[0], expected?: number) =>
+      stageNativeModule(from, module, triples[platform][0], join(root, "output"), join(root, "legal"), expected)
   }
 }
 
@@ -80,11 +80,11 @@ for (const [module, platforms] of [
       const signed = staged.filter((file) => file.signing === "resign")
       expect(signed.map((file) => relative(f.root, file.path)).toSorted()).toEqual(
         [
-          `output/${f.pins[platform]!.binary}`,
-          ...(f.pins[platform]!.helper ? ["output/alwith-device-helper"] : [])
+          `output/${f.pins[platform].binary}`,
+          ...(f.pins[platform].helper ? ["output/alwith-device-helper"] : [])
         ].toSorted()
       )
-      expect(readFileSync(join(f.root, "output", f.pins[platform]!.binary), "utf8")).toBe(
+      expect(readFileSync(join(f.root, "output", f.pins[platform].binary), "utf8")).toBe(
         "fixture binary, never executed"
       )
       expect(
@@ -109,7 +109,7 @@ test("the contract is optional and any positive generation is accepted without o
 
 test("rejects corrupt bytes and foreign module/contract/target/ABI/path identities", () => {
   const f = fixture()
-  const pin = f.pins["darwin-arm64"]!
+  const pin = f.pins["darwin-arm64"]
   const artifact = join(f.platform("darwin-arm64"), "artifact.json")
   for (const patch of [
     { module: "fs" },
@@ -160,7 +160,7 @@ test("device helper is staged executable; checksum, identity and absence are rej
   expect(readFileSync(helper, "utf8")).toBe("fixture helper")
   if (process.platform !== "win32") expect(statSync(helper).mode & 0o111).toBe(0o111)
   const directory = f.platform("darwin-arm64")
-  const pin = f.pins["darwin-arm64"]!
+  const pin = f.pins["darwin-arm64"]
   for (const patch of [{ binary: "helper" }, { revision: "main" }]) {
     writeFileSync(join(directory, "artifact.json"), JSON.stringify({ ...pin, helper: { ...pin.helper!, ...patch } }))
     expect(() => f.stage()).toThrow("Invalid device helper identity")
@@ -175,7 +175,7 @@ test("device helper is staged executable; checksum, identity and absence are rej
 
 test("a helper on any other module or platform is rejected", () => {
   const f = fixture("editor")
-  const pin = f.pins["darwin-arm64"]!
+  const pin = f.pins["darwin-arm64"]
   const helper = { binary: "alwith-device-helper", sha256: sha("fixture helper"), revision: "a".repeat(40) }
   writeFileSync(join(f.platform("darwin-arm64"), "artifact.json"), JSON.stringify({ ...pin, helper }))
   expect(() => f.stage()).toThrow("Invalid device helper identity")
