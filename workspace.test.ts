@@ -21,7 +21,7 @@ afterAll(() => {
 })
 
 // Assert the shell-to-Atlas contract without starting a native window or a layout engine.
-mock.module("@nyssance/atlas/react", () => ({
+void mock.module("@nyssance/atlas/react", () => ({
   useAtlas(options: { insetTop?: number }) {
     canvasOptions.push(options)
     return { ref: () => {}, atlas: null, state: { activeRegion: null, visibleRegions, moving: false } }
