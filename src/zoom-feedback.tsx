@@ -105,7 +105,13 @@ export function ZoomFeedback({
         <PlusIcon />
       </Button>
       <span aria-hidden="true" className="bg-border mx-1 h-5 w-px" />
-      <Button variant="ghost" size="sm" className="rounded-lg" disabled={level === 1} onClick={() => void resetZoom().catch(onError)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="rounded-lg"
+        disabled={level === 1}
+        onClick={() => void resetZoom().catch(onError)}
+      >
         {labels.actualSize}
       </Button>
     </fieldset>,

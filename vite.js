@@ -75,7 +75,9 @@ export function themeHtml(html) {
 /** Inserts the boot wordmark into an empty `#root` of the app's `index.html`. */
 export function bootLoaderHtml(html) {
   if (!html.includes(ROOT)) return html
-  return html.replace("</head>", `<style>${STYLE}</style><script>${GUARD}</script></head>`).replace(ROOT, `<div id="root">${MARKUP}</div>`)
+  return html
+    .replace("</head>", `<style>${STYLE}</style><script>${GUARD}</script></head>`)
+    .replace(ROOT, `<div id="root">${MARKUP}</div>`)
 }
 
 /** Vite plugin for every page of an app on the shell: the remembered theme before the first paint, and the boot wordmark in the main entry. */

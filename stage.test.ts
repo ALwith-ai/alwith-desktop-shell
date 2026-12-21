@@ -30,7 +30,15 @@ function platformDirectory(directory: string, module: string, platform: string) 
       ? { binary: "alwith-device-helper", sha256: sha("fixture helper"), revision: "a".repeat(40) }
       : undefined
   if (helper) writeFileSync(join(directory, helper.binary), "fixture helper")
-  const pin = { module, contract: CONTRACT, abi: 1, target, binary, sha256: sha("fixture binary, never executed"), helper }
+  const pin = {
+    module,
+    contract: CONTRACT,
+    abi: 1,
+    target,
+    binary,
+    sha256: sha("fixture binary, never executed"),
+    helper
+  }
   writeFileSync(join(directory, "artifact.json"), JSON.stringify(pin))
   writeFileSync(join(directory, "THIRD_PARTY_NOTICES.md"), "fixture notices")
   writeFileSync(join(directory, "licenses/dep-1.0.0/LICENSE"), "fixture dependency licence")

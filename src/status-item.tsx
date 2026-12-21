@@ -1,14 +1,14 @@
-import { cn } from "cn"
-import { Terminal } from "lucide-react"
 import { getVersion } from "@tauri-apps/api/app"
 import { isTauri } from "@tauri-apps/api/core"
+import { cn } from "cn"
+import { Terminal } from "lucide-react"
 import { Fragment, type ReactNode, useEffect, useState } from "react"
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 import { readBundledCliStatus } from "../native.js"
-import { desktopStatusLabels } from "../status-labels.js"
 import type { DesktopStatusItemProps } from "../status-item.js"
+import { desktopStatusLabels } from "../status-labels.js"
 
 /** Desktop status presentation. The item owns its typography; hosts only choose where it sits. */
 export function DesktopStatusItem({

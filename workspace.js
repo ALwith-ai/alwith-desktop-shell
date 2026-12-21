@@ -1,11 +1,12 @@
-import { jsx as jsx_w77yafs4, jsxs as jsxs_eh6c78nj, Fragment as Fragment_8vg9x3sq } from "react/jsx-runtime";
-import { connectTrackpad, isViewportResize } from "@nyssance/atlas/dom";
-import { desktopDefaults, MIN_BLOCK_WIDTH, resolveAtlasBlocks } from "@nyssance/atlas/layout";
-import { useAtlas } from "@nyssance/atlas/react";
-import { attachWindowDrag, tauriTrackpad } from "@nyssance/atlas/tauri";
-import { getIdentifier } from "@tauri-apps/api/app";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { PanelLeftDashedIcon, PanelLeftIcon } from "lucide-react";
+import { connectTrackpad, isViewportResize } from "@nyssance/atlas/dom"
+import { desktopDefaults, MIN_BLOCK_WIDTH, resolveAtlasBlocks } from "@nyssance/atlas/layout"
+import { useAtlas } from "@nyssance/atlas/react"
+import { attachWindowDrag, tauriTrackpad } from "@nyssance/atlas/tauri"
+import { Button } from "@nyssance/shadcn/vega/components/ui/button"
+import { SidebarProvider } from "@nyssance/shadcn/vega/components/ui/sidebar"
+import { getIdentifier } from "@tauri-apps/api/app"
+import { invoke, isTauri } from "@tauri-apps/api/core"
+import { PanelLeftDashedIcon, PanelLeftIcon } from "lucide-react"
 import {
   createContext,
   useCallback,
@@ -16,92 +17,84 @@ import {
   useMemo,
   useRef,
   useState
-} from "react";
-import { createPortal, flushSync } from "react-dom";
-import { Button } from "@nyssance/shadcn/vega/components/ui/button";
-import { SidebarProvider } from "@nyssance/shadcn/vega/components/ui/sidebar";
-import { vibemonBanner } from "./campaigns.js";
-import { connectDesktopOverview } from "./overview.js";
-import { desktopNavigationLabels } from "./status-labels.js";
-import { DesktopStatusBar } from "./status-item.js";
-import { DesktopUpdateStatus } from "./updates.js";
-const SHELL_REGIONS = ["leading", "navigation", "trailing"];
+} from "react"
+import { createPortal, flushSync } from "react-dom"
+import { Fragment as Fragment_8vg9x3sq, jsx as jsx_w77yafs4, jsxs as jsxs_eh6c78nj } from "react/jsx-runtime"
+
+import { vibemonBanner } from "./campaigns.js"
+import { connectDesktopOverview } from "./overview.js"
+import { DesktopStatusBar } from "./status-item.js"
+import { desktopNavigationLabels } from "./status-labels.js"
+import { DesktopUpdateStatus } from "./updates.js"
+const SHELL_REGIONS = ["leading", "navigation", "trailing"]
 export function arrangePanes(panes, order) {
   const rank = (pane) => {
-    const index = order.indexOf(pane.id);
-    return index === -1 ? order.length : index;
-  };
-  const movable = panes.map((pane, index) => ({ pane, index })).filter(({ pane }) => pane.movable).sort((a, b) => rank(a.pane) - rank(b.pane) || a.index - b.index);
-  let next = 0;
-  return panes.map((pane) => pane.movable ? movable[next++].pane : pane);
+    const index = order.indexOf(pane.id)
+    return index === -1 ? order.length : index
+  }
+  const movable = panes
+    .map((pane, index) => ({ pane, index }))
+    .filter(({ pane }) => pane.movable)
+    .sort((a, b) => rank(a.pane) - rank(b.pane) || a.index - b.index)
+  let next = 0
+  return panes.map((pane) => (pane.movable ? movable[next++].pane : pane))
 }
 export function movePaneOrder(panes, id, target) {
-  const order = panes.filter((pane) => pane.movable).map((pane) => pane.id);
-  const from = order.indexOf(id);
-  const to = order.indexOf(target);
-  if (from === -1 || to === -1 || from === to)
-    return order;
-  order.splice(from, 1);
-  order.splice(to, 0, id);
-  return order;
+  const order = panes.filter((pane) => pane.movable).map((pane) => pane.id)
+  const from = order.indexOf(id)
+  const to = order.indexOf(target)
+  if (from === -1 || to === -1 || from === to) return order
+  order.splice(from, 1)
+  order.splice(to, 0, id)
+  return order
 }
-const isMac = () => typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac");
-const IS_WINDOWS = typeof navigator !== "undefined" && navigator.platform.includes("Win");
+const isMac = () => typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac")
+const IS_WINDOWS = typeof navigator !== "undefined" && navigator.platform.includes("Win")
 export function useWindowFullscreen() {
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false)
   useEffect(() => {
-    if (!isTauri())
-      return;
-    let disposed = false;
-    let revision = 0;
-    let unlisten;
-    import("@tauri-apps/api/webviewWindow").then(async ({ getCurrentWebviewWindow }) => {
-      const window = getCurrentWebviewWindow();
-      const refresh = async () => {
-        const request = ++revision;
-        const value = await window.isFullscreen();
-        if (!disposed && request === revision)
-          setFullscreen(value);
-      };
-      unlisten = await window.onResized(() => void refresh());
-      if (disposed)
-        unlisten();
-      else
-        await refresh();
-    }).catch(console.error);
+    if (!isTauri()) return
+    let disposed = false
+    let revision = 0
+    let unlisten
+    import("@tauri-apps/api/webviewWindow")
+      .then(async ({ getCurrentWebviewWindow }) => {
+        const window = getCurrentWebviewWindow()
+        const refresh = async () => {
+          const request = ++revision
+          const value = await window.isFullscreen()
+          if (!disposed && request === revision) setFullscreen(value)
+        }
+        unlisten = await window.onResized(() => void refresh())
+        if (disposed) unlisten()
+        else await refresh()
+      })
+      .catch(console.error)
     return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, []);
-  return fullscreen;
+      disposed = true
+      unlisten?.()
+    }
+  }, [])
+  return fullscreen
 }
-export const DesktopTitleBarContext = createContext(null);
-export const DesktopWorkspaceControlsContext = createContext(null);
-export const DesktopExtensionControlsContext = createContext(null);
-export function DesktopWindowsShell({
-  icon,
-  title,
-  zoom = 1,
-  enabled = isTauri() && IS_WINDOWS,
-  children
-}) {
-  const [controls, setControls] = useState(null);
-  const [workspaceControls, setWorkspaceControls] = useState(null);
-  const [extensionControls, setExtensionControls] = useState(null);
+export const DesktopTitleBarContext = createContext(null)
+export const DesktopWorkspaceControlsContext = createContext(null)
+export const DesktopExtensionControlsContext = createContext(null)
+export function DesktopWindowsShell({ icon, title, zoom = 1, enabled = isTauri() && IS_WINDOWS, children }) {
+  const [controls, setControls] = useState(null)
+  const [workspaceControls, setWorkspaceControls] = useState(null)
+  const [extensionControls, setExtensionControls] = useState(null)
   useLayoutEffect(() => {
-    if (!enabled)
-      return;
-    const style = document.documentElement.style;
-    style.setProperty("--main-window-zoom", String(zoom));
-    style.setProperty("--tauri-plugin-window-decorations-titlebar-height", `${32 / zoom}px`);
+    if (!enabled) return
+    const style = document.documentElement.style
+    style.setProperty("--main-window-zoom", String(zoom))
+    style.setProperty("--tauri-plugin-window-decorations-titlebar-height", `${32 / zoom}px`)
     return () => {
-      style.removeProperty("--main-window-zoom");
-      style.removeProperty("--tauri-plugin-window-decorations-titlebar-height");
-    };
-  }, [enabled, zoom]);
-  if (!enabled)
-    return children;
+      style.removeProperty("--main-window-zoom")
+      style.removeProperty("--tauri-plugin-window-decorations-titlebar-height")
+    }
+  }, [enabled, zoom])
+  if (!enabled) return children
   return jsx_w77yafs4(DesktopTitleBarContext.Provider, {
     value: controls,
     children: jsx_w77yafs4(DesktopWorkspaceControlsContext.Provider, {
@@ -155,19 +148,26 @@ export function DesktopWindowsShell({
         })
       })
     })
-  });
+  })
 }
-const NAVIGATION_WIDTH = desktopDefaults.navigationWidth;
-const NAVIGATION_PEEK = NAVIGATION_WIDTH - desktopDefaults.gutter;
-export const DesktopCanvasContext = createContext(null);
+const NAVIGATION_WIDTH = desktopDefaults.navigationWidth
+const NAVIGATION_PEEK = NAVIGATION_WIDTH - desktopDefaults.gutter
+export const DesktopCanvasContext = createContext(null)
 export function useDesktopCanvas() {
-  return useContext(DesktopCanvasContext);
+  return useContext(DesktopCanvasContext)
 }
-export const DesktopNavigationOverlayContext = createContext(null);
+export const DesktopNavigationOverlayContext = createContext(null)
 function groupRegion(api, index, paneIds, preferred) {
-  const geometry = api.getGeometry();
-  const names = (geometry.groups[index] ?? []).filter((region) => (geometry.regions[region]?.offsetWidth ?? 0) > 0).map((region) => geometry.regions[region]?.dataset.atlasRegion);
-  return (preferred && names.includes(preferred) ? preferred : undefined) ?? paneIds.find((id) => names.includes(id)) ?? ["trailing", "leading"].find((name) => names.includes(name)) ?? paneIds[0];
+  const geometry = api.getGeometry()
+  const names = (geometry.groups[index] ?? [])
+    .filter((region) => (geometry.regions[region]?.offsetWidth ?? 0) > 0)
+    .map((region) => geometry.regions[region]?.dataset.atlasRegion)
+  return (
+    (preferred && names.includes(preferred) ? preferred : undefined) ??
+    paneIds.find((id) => names.includes(id)) ??
+    ["trailing", "leading"].find((name) => names.includes(name)) ??
+    paneIds[0]
+  )
 }
 function useWorkspaceCanvas({
   screen,
@@ -183,239 +183,271 @@ function useWorkspaceCanvas({
   openLink,
   onError
 }) {
-  const insetTop = useContext(DesktopTitleBarContext) ? 0 : desktopDefaults.insetTop;
-  const [initialDirection] = useState(direction);
-  const root = useRef(null);
-  const [viewportWidth, setViewportWidth] = useState(0);
-  const paneIds = panes.map((pane) => pane.id);
-  const first = panes.find((pane) => !pane.hidden)?.id ?? paneIds[0];
-  const [requested, setRequested] = useState({});
-  const [region, setRegion] = useState(screen === "leading" ? "leading" : first);
-  const [moving, setMoving] = useState(false);
-  const [peeking, setPeeking] = useState(false);
-  const [dragging, setDragging] = useState(null);
-  const divider = useRef(false);
-  const pending = useRef(null);
-  const callbacks = useRef({ onScreenChange, onRegionChange, screen, paneIds, region });
+  const insetTop = useContext(DesktopTitleBarContext) ? 0 : desktopDefaults.insetTop
+  const [initialDirection] = useState(direction)
+  const root = useRef(null)
+  const [viewportWidth, setViewportWidth] = useState(0)
+  const paneIds = panes.map((pane) => pane.id)
+  const first = panes.find((pane) => !pane.hidden)?.id ?? paneIds[0]
+  const [requested, setRequested] = useState({})
+  const [region, setRegion] = useState(screen === "leading" ? "leading" : first)
+  const [moving, setMoving] = useState(false)
+  const [peeking, setPeeking] = useState(false)
+  const [dragging, setDragging] = useState(null)
+  const divider = useRef(false)
+  const pending = useRef(null)
+  const callbacks = useRef({ onScreenChange, onRegionChange, screen, paneIds, region })
   useLayoutEffect(() => {
-    callbacks.current = { onScreenChange, onRegionChange, screen, paneIds, region };
-  });
-  const statusbar = useCallback(() => root.current?.closest("[data-main-screen]")?.querySelector(".main-window-statusbar") ?? null, []);
+    callbacks.current = { onScreenChange, onRegionChange, screen, paneIds, region }
+  })
+  const statusbar = useCallback(
+    () => root.current?.closest("[data-main-screen]")?.querySelector(".main-window-statusbar") ?? null,
+    []
+  )
   const {
     ref: atlasRef,
     atlas: api,
     state: { visibleRegions }
-  } = useAtlas(useMemo(() => ({
-    direction: initialDirection,
-    insetTop,
-    initialRegion: screen === "leading" ? "leading" : first,
-    pagination: { container: statusbar, label: labels.pages, pageLabel: (index) => labels.page(index + 1) },
-    overview: { footer: statusbar, label: labels.overview },
-    manageInert: false,
-    navigationPinned: pinned,
-    hoverNavigation: screen === "main",
-    navigationWidth: NAVIGATION_WIDTH,
-    onNavigationChange: setPeeking,
-    flickMinIndex: pinned ? 1 : 0,
-    trackpadEnabled: trackpad,
-    blocked: () => divider.current,
-    watchResize: (node, entries) => {
-      if (divider.current || !isViewportResize(node, entries))
-        return;
-      flushSync(() => setViewportWidth(node.clientWidth));
-    }
-  }), [
-    initialDirection,
-    insetTop,
-    screen,
-    first,
-    labels.pages,
-    labels.page,
-    labels.overview,
-    statusbar,
-    pinned,
-    trackpad
-  ]));
-  const ref = useCallback((node) => {
-    root.current = node;
-    atlasRef(node);
-  }, [atlasRef]);
-  useEffect(() => api && isTauri() && !nativeTitleBarDrag ? attachWindowDrag(api.root, onError) : undefined, [api, nativeTitleBarDrag, onError]);
+  } = useAtlas(
+    useMemo(
+      () => ({
+        direction: initialDirection,
+        insetTop,
+        initialRegion: screen === "leading" ? "leading" : first,
+        pagination: { container: statusbar, label: labels.pages, pageLabel: (index) => labels.page(index + 1) },
+        overview: { footer: statusbar, label: labels.overview },
+        manageInert: false,
+        navigationPinned: pinned,
+        hoverNavigation: screen === "main",
+        navigationWidth: NAVIGATION_WIDTH,
+        onNavigationChange: setPeeking,
+        flickMinIndex: pinned ? 1 : 0,
+        trackpadEnabled: trackpad,
+        blocked: () => divider.current,
+        watchResize: (node, entries) => {
+          if (divider.current || !isViewportResize(node, entries)) return
+          flushSync(() => setViewportWidth(node.clientWidth))
+        }
+      }),
+      [
+        initialDirection,
+        insetTop,
+        screen,
+        first,
+        labels.pages,
+        labels.page,
+        labels.overview,
+        statusbar,
+        pinned,
+        trackpad
+      ]
+    )
+  )
+  const ref = useCallback(
+    (node) => {
+      root.current = node
+      atlasRef(node)
+    },
+    [atlasRef]
+  )
+  useEffect(
+    () => (api && isTauri() && !nativeTitleBarDrag ? attachWindowDrag(api.root, onError) : undefined),
+    [api, nativeTitleBarDrag, onError]
+  )
   useEffect(() => {
-    if (!api || !isTauri() || !nativeTitleBarDrag)
-      return;
-    const topbar = api.root.querySelector(":scope > [data-atlas-topbar]");
-    if (!topbar)
-      return;
+    if (!api || !isTauri() || !nativeTitleBarDrag) return
+    const topbar = api.root.querySelector(":scope > [data-atlas-topbar]")
+    if (!topbar) return
     const zoom = (event) => {
-      if (event.button !== 0 || event.detail !== 2 || event.target !== topbar)
-        return;
-      invoke("plugin:window|internal_toggle_maximize").catch(onError);
-    };
-    topbar.addEventListener("mouseup", zoom);
-    return () => topbar.removeEventListener("mouseup", zoom);
-  }, [api, nativeTitleBarDrag, onError]);
+      if (event.button !== 0 || event.detail !== 2 || event.target !== topbar) return
+      invoke("plugin:window|internal_toggle_maximize").catch(onError)
+    }
+    topbar.addEventListener("mouseup", zoom)
+    return () => topbar.removeEventListener("mouseup", zoom)
+  }, [api, nativeTitleBarDrag, onError])
   useEffect(() => {
-    if (!api || !trackpad || !isTauri())
-      return;
-    return connectTrackpad(api, tauriTrackpad({ command: "plugin:alwith-desktop-shell|has_trackpad" }), onError);
-  }, [api, trackpad, onError]);
-  useEffect(() => api ? connectDesktopOverview(api, { openLink }) : undefined, [api, openLink]);
+    if (!api || !trackpad || !isTauri()) return
+    return connectTrackpad(api, tauriTrackpad({ command: "plugin:alwith-desktop-shell|has_trackpad" }), onError)
+  }, [api, trackpad, onError])
+  useEffect(() => (api ? connectDesktopOverview(api, { openLink }) : undefined), [api, openLink])
   useLayoutEffect(() => {
-    if (api)
-      setViewportWidth(api.root.clientWidth);
-  }, [api]);
-  const screenWidth = Math.max(0, viewportWidth - (pinned ? NAVIGATION_WIDTH : 0));
+    if (api) setViewportWidth(api.root.clientWidth)
+  }, [api])
+  const screenWidth = Math.max(0, viewportWidth - (pinned ? NAVIGATION_WIDTH : 0))
   const blocks = resolveAtlasBlocks({
     screen: screenWidth,
     nextScreen: viewportWidth,
-    blocks: panes.filter((pane) => !pane.hidden).map((pane) => ({
-      name: pane.id,
-      min: pane.min ?? MIN_BLOCK_WIDTH,
-      width: pane.maximized ? screenWidth : requested[pane.id]
-    }))
-  });
+    blocks: panes
+      .filter((pane) => !pane.hidden)
+      .map((pane) => ({
+        name: pane.id,
+        min: pane.min ?? MIN_BLOCK_WIDTH,
+        width: pane.maximized ? screenWidth : requested[pane.id]
+      }))
+  })
   const sizes = {
     leading: `calc(100% - ${pinned ? NAVIGATION_PEEK : NAVIGATION_WIDTH}px)`,
     panes: Object.fromEntries(paneIds.map((id) => [id, blocks[id] ?? 0])),
     trailing: trailing ? desktopDefaults.trailingWidth : 0
-  };
-  const geometryKey = `${viewportWidth}:${pinned}:${paneIds.map((id) => `${id}=${sizes.panes[id]}`).join(",")}:${sizes.trailing}:${direction}`;
-  const layoutKey = panes.map((pane) => `${pane.id}:${pane.hidden === true}:${pane.maximized === true}`).join(",");
-  const previousPanes = useRef(panes);
+  }
+  const geometryKey = `${viewportWidth}:${pinned}:${paneIds.map((id) => `${id}=${sizes.panes[id]}`).join(",")}:${sizes.trailing}:${direction}`
+  const layoutKey = panes.map((pane) => `${pane.id}:${pane.hidden === true}:${pane.maximized === true}`).join(",")
+  const previousPanes = useRef(panes)
   useLayoutEffect(() => {
-    const before = new Map(previousPanes.current.map((pane) => [pane.id, pane]));
-    previousPanes.current = panes;
-    const forget = panes.filter((pane) => pane.hidden || pane.maximized).map((pane) => pane.id);
-    if (forget.some((id) => (id in requested)))
-      setRequested((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !forget.includes(id))));
-    const changed = panes.find((pane) => !pane.hidden && pane.maximized && before.has(pane.id) && !before.get(pane.id).maximized);
-    if (changed)
-      pending.current = { region: changed.id, animate: true };
-  }, [layoutKey]);
+    const before = new Map(previousPanes.current.map((pane) => [pane.id, pane]))
+    previousPanes.current = panes
+    const forget = panes.filter((pane) => pane.hidden || pane.maximized).map((pane) => pane.id)
+    if (forget.some((id) => id in requested))
+      setRequested((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !forget.includes(id))))
+    const changed = panes.find(
+      (pane) => !pane.hidden && pane.maximized && before.has(pane.id) && !before.get(pane.id).maximized
+    )
+    if (changed) pending.current = { region: changed.id, animate: true }
+  }, [layoutKey])
   const settle = useCallback((next) => {
-    callbacks.current.region = next;
-    setRegion(next);
-    callbacks.current.onRegionChange?.(next);
-    const nextScreen = next === "leading" ? "leading" : "main";
-    if (nextScreen !== callbacks.current.screen)
-      callbacks.current.onScreenChange?.(nextScreen);
-  }, []);
-  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const show = useCallback((target, animate, allowReplacement = false) => {
-    if (!api)
-      return false;
-    const geometry = api.getGeometry();
-    const find = (name) => geometry.groups.findIndex((group) => group.some((item) => geometry.regions[item]?.dataset.atlasRegion === name && geometry.regions[item].offsetWidth > 0));
-    const candidate = find(target) !== -1 ? target : allowReplacement && callbacks.current.paneIds.includes(target) ? callbacks.current.paneIds.find((id) => find(id) !== -1) : undefined;
-    const index = find(candidate);
-    const resolved = candidate && callbacks.current.paneIds.includes(candidate) ? callbacks.current.paneIds.find((id) => find(id) === index) : candidate;
-    if (!resolved)
-      return false;
-    api.cancelInput();
-    api.goTo(resolved, { instant: !animate || reduced() });
-    settle(resolved);
-    return true;
-  }, [api, settle]);
-  const appliedKey = useRef(null);
+    callbacks.current.region = next
+    setRegion(next)
+    callbacks.current.onRegionChange?.(next)
+    const nextScreen = next === "leading" ? "leading" : "main"
+    if (nextScreen !== callbacks.current.screen) callbacks.current.onScreenChange?.(nextScreen)
+  }, [])
+  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const show = useCallback(
+    (target, animate, allowReplacement = false) => {
+      if (!api) return false
+      const geometry = api.getGeometry()
+      const find = (name) =>
+        geometry.groups.findIndex((group) =>
+          group.some(
+            (item) => geometry.regions[item]?.dataset.atlasRegion === name && geometry.regions[item].offsetWidth > 0
+          )
+        )
+      const candidate =
+        find(target) !== -1
+          ? target
+          : allowReplacement && callbacks.current.paneIds.includes(target)
+            ? callbacks.current.paneIds.find((id) => find(id) !== -1)
+            : undefined
+      const index = find(candidate)
+      const resolved =
+        candidate && callbacks.current.paneIds.includes(candidate)
+          ? callbacks.current.paneIds.find((id) => find(id) === index)
+          : candidate
+      if (!resolved) return false
+      api.cancelInput()
+      api.goTo(resolved, { instant: !animate || reduced() })
+      settle(resolved)
+      return true
+    },
+    [api, settle]
+  )
+  const appliedKey = useRef(null)
   useLayoutEffect(() => {
-    if (!api || viewportWidth === 0 || appliedKey.current === geometryKey || divider.current)
-      return;
-    appliedKey.current = geometryKey;
-    const target = pending.current ?? { region: callbacks.current.region, animate: false };
-    api.refresh({ direction });
-    pending.current = null;
-    show(target.region, target.animate, true);
-  }, [api, viewportWidth, geometryKey, direction, region, dragging, show, settle]);
+    if (!api || viewportWidth === 0 || appliedKey.current === geometryKey || divider.current) return
+    appliedKey.current = geometryKey
+    const target = pending.current ?? { region: callbacks.current.region, animate: false }
+    api.refresh({ direction })
+    pending.current = null
+    show(target.region, target.animate, true)
+  }, [api, viewportWidth, geometryKey, direction, region, dragging, show, settle])
   useEffect(() => {
-    if (!api)
-      return;
-    const stop = api.subscribe((state) => setMoving(state.moving));
+    if (!api) return
+    const stop = api.subscribe((state) => setMoving(state.moving))
     const settled = () => {
-      if (divider.current)
-        return;
-      setMoving(false);
-      settle(groupRegion(api, api.getGeometry().selected, callbacks.current.paneIds, api.getState().activeRegion));
-    };
-    api.on("settle", settled);
+      if (divider.current) return
+      setMoving(false)
+      settle(groupRegion(api, api.getGeometry().selected, callbacks.current.paneIds, api.getState().activeRegion))
+    }
+    api.on("settle", settled)
     const stopOverview = api.overview.subscribe((state) => {
-      if (state === null)
-        settled();
-    });
+      if (state === null) settled()
+    })
     return () => {
-      stopOverview();
-      stop();
-      api.off("settle", settled);
-      api.cancelInput();
-    };
-  }, [api, settle]);
-  const previousScreen = useRef(screen);
+      stopOverview()
+      stop()
+      api.off("settle", settled)
+      api.cancelInput()
+    }
+  }, [api, settle])
+  const previousScreen = useRef(screen)
   useEffect(() => {
-    if (!api || previousScreen.current === screen)
-      return;
-    previousScreen.current = screen;
-    if (screen === "leading" === (groupRegion(api, api.getGeometry().selected, callbacks.current.paneIds) === "leading"))
-      return;
-    show(screen === "leading" ? "leading" : callbacks.current.paneIds[0], true, true);
-  }, [api, screen, show]);
-  const navigate = useCallback((target) => {
-    pending.current = show(target, true) ? null : { region: target, animate: true };
-  }, [show]);
-  const dragStart = useRef(0);
-  const dragSign = useRef(-1);
-  const dragBounds = useRef({ min: 0, max: 0 });
+    if (!api || previousScreen.current === screen) return
+    previousScreen.current = screen
+    if (
+      (screen === "leading") ===
+      (groupRegion(api, api.getGeometry().selected, callbacks.current.paneIds) === "leading")
+    )
+      return
+    show(screen === "leading" ? "leading" : callbacks.current.paneIds[0], true, true)
+  }, [api, screen, show])
+  const navigate = useCallback(
+    (target) => {
+      pending.current = show(target, true) ? null : { region: target, animate: true }
+    },
+    [show]
+  )
+  const dragStart = useRef(0)
+  const dragSign = useRef(-1)
+  const dragBounds = useRef({ min: 0, max: 0 })
   const divide = {
     start: (id, edge) => {
-      dragStart.current = sizes.panes[id] ?? 0;
-      dragSign.current = edge === "start" ? -1 : 1;
-      const geometry = api?.getGeometry();
-      const group = geometry?.groups.find((indices) => indices.some((index) => geometry.regions[index]?.dataset.atlasRegion === id));
-      const names = group?.map((index) => geometry.regions[index]?.dataset.atlasRegion) ?? paneIds;
-      const siblings = panes.filter((pane) => pane.id !== id && !pane.hidden && names.includes(pane.id));
-      const minimum = panes.find((pane) => pane.id === id)?.min ?? MIN_BLOCK_WIDTH;
-      const sharedWidth = names.includes("navigation") ? screenWidth : viewportWidth;
-      const reserved = siblings.reduce((sum, pane) => sum + (pane.min ?? MIN_BLOCK_WIDTH), 0);
-      dragBounds.current = { min: 1, max: Math.max(minimum, sharedWidth - reserved) };
-      divider.current = true;
-      setDragging(id);
-      api?.cancelInput();
+      dragStart.current = sizes.panes[id] ?? 0
+      dragSign.current = edge === "start" ? -1 : 1
+      const geometry = api?.getGeometry()
+      const group = geometry?.groups.find((indices) =>
+        indices.some((index) => geometry.regions[index]?.dataset.atlasRegion === id)
+      )
+      const names = group?.map((index) => geometry.regions[index]?.dataset.atlasRegion) ?? paneIds
+      const siblings = panes.filter((pane) => pane.id !== id && !pane.hidden && names.includes(pane.id))
+      const minimum = panes.find((pane) => pane.id === id)?.min ?? MIN_BLOCK_WIDTH
+      const sharedWidth = names.includes("navigation") ? screenWidth : viewportWidth
+      const reserved = siblings.reduce((sum, pane) => sum + (pane.min ?? MIN_BLOCK_WIDTH), 0)
+      dragBounds.current = { min: 1, max: Math.max(minimum, sharedWidth - reserved) }
+      divider.current = true
+      setDragging(id)
+      api?.cancelInput()
     },
     drag: (id, dx) => {
-      const next = Math.round(Math.max(dragBounds.current.min, Math.min(dragBounds.current.max, dragStart.current + dragSign.current * dx)));
-      setRequested((current) => current[id] === next ? current : { ...current, [id]: next });
+      const next = Math.round(
+        Math.max(dragBounds.current.min, Math.min(dragBounds.current.max, dragStart.current + dragSign.current * dx))
+      )
+      setRequested((current) => (current[id] === next ? current : { ...current, [id]: next }))
     },
     end: () => {
-      divider.current = false;
-      setDragging(null);
+      divider.current = false
+      setDragging(null)
     }
-  };
+  }
   const restoreSplit = useMemo(() => {
-    const actions = new Map;
+    const actions = new Map()
     for (const pane of panes) {
-      const id = pane.id;
-      const width = requested[id];
+      const id = pane.id
+      const width = requested[id]
       if (pane.hidden || pane.maximized || width === undefined || width <= 0 || width >= (pane.min ?? MIN_BLOCK_WIDTH))
-        continue;
+        continue
       actions.set(id, () => {
         setRequested((current) => {
-          const next = { ...current };
-          delete next[id];
-          return next;
-        });
-      });
+          const next = { ...current }
+          delete next[id]
+          return next
+        })
+      })
     }
-    return actions;
-  }, [panes, requested]);
-  const context = useMemo(() => ({
-    restoreSplit,
-    viewportWidth,
-    budget: screenWidth,
-    visibleRegions,
-    region,
-    trailingActive: region === "trailing",
-    moving,
-    navigate
-  }), [restoreSplit, viewportWidth, screenWidth, visibleRegions, region, moving, navigate]);
+    return actions
+  }, [panes, requested])
+  const context = useMemo(
+    () => ({
+      restoreSplit,
+      viewportWidth,
+      budget: screenWidth,
+      visibleRegions,
+      region,
+      trailingActive: region === "trailing",
+      moving,
+      navigate
+    }),
+    [restoreSplit, viewportWidth, screenWidth, visibleRegions, region, moving, navigate]
+  )
   return {
     ref,
     sizes,
@@ -425,136 +457,130 @@ function useWorkspaceCanvas({
     peeking,
     dragging,
     divide
-  };
+  }
 }
-function PaneDivider({
-  direction,
-  edge,
-  onStart,
-  onDrag,
-  onEnd
-}) {
-  const startX = useRef(null);
-  const previousUserSelect = useRef("");
-  const pending = useRef(null);
-  const frame = useRef(0);
-  const drag = useRef(onDrag);
-  drag.current = onDrag;
+function PaneDivider({ direction, edge, onStart, onDrag, onEnd }) {
+  const startX = useRef(null)
+  const previousUserSelect = useRef("")
+  const pending = useRef(null)
+  const frame = useRef(0)
+  const drag = useRef(onDrag)
+  drag.current = onDrag
   const flush = () => {
-    cancelAnimationFrame(frame.current);
-    frame.current = 0;
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
     if (pending.current !== null) {
-      const delta = pending.current;
-      pending.current = null;
-      drag.current(delta);
+      const delta = pending.current
+      pending.current = null
+      drag.current(delta)
     }
-  };
+  }
   const finish = (applyPending = true) => {
-    if (startX.current === null)
-      return;
-    if (applyPending)
-      flush();
+    if (startX.current === null) return
+    if (applyPending) flush()
     else {
-      cancelAnimationFrame(frame.current);
-      frame.current = 0;
-      pending.current = null;
+      cancelAnimationFrame(frame.current)
+      frame.current = 0
+      pending.current = null
     }
-    startX.current = null;
-    document.body.style.userSelect = previousUserSelect.current;
-    onEnd();
-  };
-  useEffect(() => () => {
-    cancelAnimationFrame(frame.current);
-    if (startX.current !== null)
-      document.body.style.userSelect = previousUserSelect.current;
-  }, []);
+    startX.current = null
+    document.body.style.userSelect = previousUserSelect.current
+    onEnd()
+  }
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current)
+      if (startX.current !== null) document.body.style.userSelect = previousUserSelect.current
+    },
+    []
+  )
   return jsx_w77yafs4("div", {
     "data-no-drag": true,
     "data-edge": edge,
     className: "desktop-shell-divider",
     onPointerDown: (event) => {
-      if (event.button !== 0 || startX.current !== null)
-        return;
-      event.preventDefault();
-      startX.current = event.clientX;
-      previousUserSelect.current = document.body.style.userSelect;
-      document.body.style.userSelect = "none";
-      onStart();
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (event.button !== 0 || startX.current !== null) return
+      event.preventDefault()
+      startX.current = event.clientX
+      previousUserSelect.current = document.body.style.userSelect
+      document.body.style.userSelect = "none"
+      onStart()
+      event.currentTarget.setPointerCapture(event.pointerId)
     },
     onPointerMove: (event) => {
-      if (startX.current === null)
-        return;
-      event.preventDefault();
-      pending.current = (event.clientX - startX.current) * (direction === "rtl" ? -1 : 1);
-      if (!frame.current)
-        frame.current = requestAnimationFrame(flush);
+      if (startX.current === null) return
+      event.preventDefault()
+      pending.current = (event.clientX - startX.current) * (direction === "rtl" ? -1 : 1)
+      if (!frame.current) frame.current = requestAnimationFrame(flush)
     },
     onPointerUp: () => finish(),
     onPointerCancel: () => finish(false),
     onLostPointerCapture: () => finish(false)
-  });
+  })
 }
-const FIRST_PARTY = ["ai.alwith.u"];
-const CAMPAIGNS = [{ id: "vibemon", image: vibemonBanner }];
+const FIRST_PARTY = ["ai.alwith.u"]
+const CAMPAIGNS = [{ id: "vibemon", image: vibemonBanner }]
 function isFirstParty(identifier) {
-  return FIRST_PARTY.some((id) => identifier === id || identifier.startsWith(`${id}.`));
+  return FIRST_PARTY.some((id) => identifier === id || identifier.startsWith(`${id}.`))
 }
-const CampaignSlotContext = createContext(null);
-export function DesktopNavigationFooter({
-  status,
-  className,
-  children
-}) {
-  const slot = useContext(CampaignSlotContext);
-  useLayoutEffect(() => slot?.claim(), [slot]);
+const CampaignSlotContext = createContext(null)
+export function DesktopNavigationFooter({ status, className, children }) {
+  const slot = useContext(CampaignSlotContext)
+  useLayoutEffect(() => slot?.claim(), [slot])
   return jsxs_eh6c78nj("div", {
     "data-slot": "sidebar-footer",
     className: className ? `desktop-shell-navigation-footer ${className}` : "desktop-shell-navigation-footer",
     children: [
       status === undefined ? jsx_w77yafs4(DesktopUpdateStatus, {}) : status,
-      slot && jsx_w77yafs4(NavigationCampaigns, {
-        label: slot.label,
-        onOpen: slot.onOpen
-      }),
+      slot &&
+        jsx_w77yafs4(NavigationCampaigns, {
+          label: slot.label,
+          onOpen: slot.onOpen
+        }),
       children
     ]
-  });
+  })
 }
 function NavigationCampaigns({ label, onOpen }) {
-  const [shown, setShown] = useState(true);
+  const [shown, setShown] = useState(true)
   useEffect(() => {
-    if (!isTauri())
-      return;
-    let disposed = false;
-    getIdentifier().then((identifier) => {
-      if (!disposed)
-        setShown(!isFirstParty(identifier));
-    }).catch(console.error);
+    if (!isTauri()) return
+    let disposed = false
+    getIdentifier()
+      .then((identifier) => {
+        if (!disposed) setShown(!isFirstParty(identifier))
+      })
+      .catch(console.error)
     return () => {
-      disposed = true;
-    };
-  }, []);
-  if (!shown)
-    return null;
+      disposed = true
+    }
+  }, [])
+  if (!shown) return null
   return jsx_w77yafs4("div", {
     className: "desktop-shell-campaigns",
     "data-slot": "navigation-campaigns",
-    children: CAMPAIGNS.map((campaign) => jsx_w77yafs4(Button, {
-      variant: "ghost",
-      "aria-label": label,
-      onClick: () => onOpen(campaign.id),
-      className: "aspect-[16/5] h-auto w-full cursor-pointer overflow-hidden rounded-none border-0 p-0 transition-none",
-      children: jsx_w77yafs4("img", {
-        src: campaign.image,
-        alt: "",
-        className: "size-full object-cover",
-        draggable: false
-      })
-    }, campaign.id))
-  });
+    children: CAMPAIGNS.map((campaign) =>
+      jsx_w77yafs4(
+        Button,
+        {
+          variant: "ghost",
+          "aria-label": label,
+          onClick: () => onOpen(campaign.id),
+          className:
+            "aspect-[16/5] h-auto w-full cursor-pointer overflow-hidden rounded-none border-0 p-0 transition-none",
+          children: jsx_w77yafs4("img", {
+            src: campaign.image,
+            alt: "",
+            className: "size-full object-cover",
+            draggable: false
+          })
+        },
+        campaign.id
+      )
+    )
+  })
 }
-const defaultLabels = () => desktopNavigationLabels(typeof navigator === "undefined" ? "en" : navigator.language);
+const defaultLabels = () => desktopNavigationLabels(typeof navigator === "undefined" ? "en" : navigator.language)
 export function DesktopWorkspace({
   navigation,
   leading,
@@ -578,18 +604,22 @@ export function DesktopWorkspace({
   openLink,
   onError = console.error
 }) {
-  const paneIds = panes.map((pane) => pane.id);
-  if (paneIds.length === 0 || new Set(paneIds).size !== paneIds.length || paneIds.some((id) => !/^[a-z][a-zA-Z0-9]*$/.test(id) || SHELL_REGIONS.includes(id)))
-    throw new Error("Panes need unique camelCase IDs other than leading, navigation and trailing");
-  const [paneOrder, setPaneOrder] = useState(initialPaneOrder ?? []);
-  const arranged = arrangePanes(panes, paneOrder);
-  const first = arranged.find((pane) => !pane.hidden)?.id ?? arranged[0].id;
-  const labels = { ...defaultLabels(), ...labelOverrides };
-  const titlebar = useContext(DesktopTitleBarContext);
-  const workspaceControls = useContext(DesktopWorkspaceControlsContext);
-  const fullscreen = useWindowFullscreen();
-  const [pinned, setPinned] = useState(initialNavigationPinned);
-  const [presentation, setPresentation] = useState(initialNavigationPinned ? "docked" : "floating");
+  const paneIds = panes.map((pane) => pane.id)
+  if (
+    paneIds.length === 0 ||
+    new Set(paneIds).size !== paneIds.length ||
+    paneIds.some((id) => !/^[a-z][a-zA-Z0-9]*$/.test(id) || SHELL_REGIONS.includes(id))
+  )
+    throw new Error("Panes need unique camelCase IDs other than leading, navigation and trailing")
+  const [paneOrder, setPaneOrder] = useState(initialPaneOrder ?? [])
+  const arranged = arrangePanes(panes, paneOrder)
+  const first = arranged.find((pane) => !pane.hidden)?.id ?? arranged[0].id
+  const labels = { ...defaultLabels(), ...labelOverrides }
+  const titlebar = useContext(DesktopTitleBarContext)
+  const workspaceControls = useContext(DesktopWorkspaceControlsContext)
+  const fullscreen = useWindowFullscreen()
+  const [pinned, setPinned] = useState(initialNavigationPinned)
+  const [presentation, setPresentation] = useState(initialNavigationPinned ? "docked" : "floating")
   const canvas = useWorkspaceCanvas({
     screen,
     pinned,
@@ -603,159 +633,174 @@ export function DesktopWorkspace({
     nativeTitleBarDrag,
     openLink,
     onError
-  });
-  const navigate = canvas.context.navigate;
-  const mainActive = screen === "main";
-  const showMainControls = mainActive;
-  const docked = !mainActive || pinned;
-  const visible = docked || canvas.peeking;
-  const panelId = useId();
-  const panel = useRef(null);
-  const toggle = useRef(null);
-  const overlayCount = useRef(0);
-  const saving = useRef(Promise.resolve());
-  const track = useRef(null);
-  const latest = useRef({ arranged, direction });
+  })
+  const navigate = canvas.context.navigate
+  const mainActive = screen === "main"
+  const showMainControls = mainActive
+  const docked = !mainActive || pinned
+  const visible = docked || canvas.peeking
+  const panelId = useId()
+  const panel = useRef(null)
+  const toggle = useRef(null)
+  const overlayCount = useRef(0)
+  const saving = useRef(Promise.resolve())
+  const track = useRef(null)
+  const latest = useRef({ arranged, direction })
   useLayoutEffect(() => {
-    latest.current = { arranged, direction };
-  });
-  const orderSaving = useRef(Promise.resolve());
-  const slide = useRef(null);
-  const panesDrawn = () => [
-    ...track.current?.querySelectorAll(":scope > [data-screen-panel]") ?? []
-  ];
-  const reorder = useCallback((order, focus = null) => {
-    const current = latest.current.arranged.filter((pane) => pane.movable).map((pane) => pane.id);
-    if (order.join("\x00") === current.join("\x00"))
-      return;
-    slide.current = {
-      from: new Map(panesDrawn().map((node) => [node.dataset.screenPanel, node.getBoundingClientRect().left])),
-      focus
-    };
-    setPaneOrder(order);
-    orderSaving.current = orderSaving.current.then(() => onPaneOrderChange?.(order)).catch(onError);
-  }, [onPaneOrderChange, onError]);
-  const movePane = useCallback((id, offset, focus = false) => {
-    const { arranged } = latest.current;
-    const visible = arranged.filter((pane) => pane.movable && !pane.hidden);
-    const index = visible.findIndex((pane) => pane.id === id);
-    const neighbour = index === -1 ? undefined : visible[index + offset];
-    if (!neighbour)
-      return false;
-    reorder(movePaneOrder(arranged, id, neighbour.id), focus ? id : null);
-    return true;
-  }, [reorder]);
+    latest.current = { arranged, direction }
+  })
+  const orderSaving = useRef(Promise.resolve())
+  const slide = useRef(null)
+  const panesDrawn = () => [...(track.current?.querySelectorAll(":scope > [data-screen-panel]") ?? [])]
+  const reorder = useCallback(
+    (order, focus = null) => {
+      const current = latest.current.arranged.filter((pane) => pane.movable).map((pane) => pane.id)
+      if (order.join("\x00") === current.join("\x00")) return
+      slide.current = {
+        from: new Map(panesDrawn().map((node) => [node.dataset.screenPanel, node.getBoundingClientRect().left])),
+        focus
+      }
+      setPaneOrder(order)
+      orderSaving.current = orderSaving.current.then(() => onPaneOrderChange?.(order)).catch(onError)
+    },
+    [onPaneOrderChange, onError]
+  )
+  const movePane = useCallback(
+    (id, offset, focus = false) => {
+      const { arranged } = latest.current
+      const visible = arranged.filter((pane) => pane.movable && !pane.hidden)
+      const index = visible.findIndex((pane) => pane.id === id)
+      const neighbour = index === -1 ? undefined : visible[index + offset]
+      if (!neighbour) return false
+      reorder(movePaneOrder(arranged, id, neighbour.id), focus ? id : null)
+      return true
+    },
+    [reorder]
+  )
   useLayoutEffect(() => {
-    const moved = slide.current;
-    if (!moved)
-      return;
-    slide.current = null;
+    const moved = slide.current
+    if (!moved) return
+    slide.current = null
     if (moved.focus)
-      track.current?.querySelector(`[data-screen-panel="${moved.focus}"] > .desktop-shell-pane-grip`)?.focus({ preventScroll: true });
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
+      track.current
+        ?.querySelector(`[data-screen-panel="${moved.focus}"] > .desktop-shell-pane-grip`)
+        ?.focus({ preventScroll: true })
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     for (const node of panesDrawn()) {
-      const from = moved.from.get(node.dataset.screenPanel);
-      if (from === undefined || node.offsetWidth === 0 || typeof node.animate !== "function")
-        continue;
-      const dx = from - node.getBoundingClientRect().left;
+      const from = moved.from.get(node.dataset.screenPanel)
+      if (from === undefined || node.offsetWidth === 0 || typeof node.animate !== "function") continue
+      const dx = from - node.getBoundingClientRect().left
       if (Math.abs(dx) >= 1)
         node.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], {
           duration: 240,
           easing: "cubic-bezier(0.2, 0, 0, 1)"
-        });
+        })
     }
-  }, [paneOrder]);
-  const [paneDrag, setPaneDrag] = useState(null);
-  const gripOrigin = useRef(null);
+  }, [paneOrder])
+  const [paneDrag, setPaneDrag] = useState(null)
+  const gripOrigin = useRef(null)
   const grip = {
     down: (id, event) => {
-      if (event.button !== 0 || gripOrigin.current)
-        return;
-      gripOrigin.current = { id, x: event.clientX, y: event.clientY, outside: false, active: false, target: null };
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      if (event.button !== 0 || gripOrigin.current) return
+      gripOrigin.current = { id, x: event.clientX, y: event.clientY, outside: false, active: false, target: null }
+      event.currentTarget.setPointerCapture?.(event.pointerId)
     },
     move: (event) => {
-      const origin = gripOrigin.current;
-      if (!origin || !origin.active && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 6)
-        return;
-      origin.active = true;
-      origin.outside = event.clientX < 0 || event.clientY < 0 || event.clientX >= window.innerWidth || event.clientY >= window.innerHeight;
-      const movable = new Set(latest.current.arranged.filter((pane) => pane.movable && !pane.hidden).map((pane) => pane.id));
+      const origin = gripOrigin.current
+      if (!origin || (!origin.active && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 6)) return
+      origin.active = true
+      origin.outside =
+        event.clientX < 0 ||
+        event.clientY < 0 ||
+        event.clientX >= window.innerWidth ||
+        event.clientY >= window.innerHeight
+      const movable = new Set(
+        latest.current.arranged.filter((pane) => pane.movable && !pane.hidden).map((pane) => pane.id)
+      )
       const under = panesDrawn().find((node) => {
-        const bounds = node.getBoundingClientRect();
-        return node.dataset.screenPanel !== origin.id && movable.has(node.dataset.screenPanel) && bounds.width > 0 && event.clientX >= bounds.left && event.clientX < bounds.right;
-      });
-      const target = under?.dataset.screenPanel ?? null;
-      origin.target = target;
-      setPaneDrag((current) => current?.id === origin.id && current.target === target ? current : { id: origin.id, target });
+        const bounds = node.getBoundingClientRect()
+        return (
+          node.dataset.screenPanel !== origin.id &&
+          movable.has(node.dataset.screenPanel) &&
+          bounds.width > 0 &&
+          event.clientX >= bounds.left &&
+          event.clientX < bounds.right
+        )
+      })
+      const target = under?.dataset.screenPanel ?? null
+      origin.target = target
+      setPaneDrag((current) =>
+        current?.id === origin.id && current.target === target ? current : { id: origin.id, target }
+      )
     },
     end: (commit) => {
-      const origin = gripOrigin.current;
-      if (!origin)
-        return;
-      gripOrigin.current = null;
-      setPaneDrag(null);
+      const origin = gripOrigin.current
+      if (!origin) return
+      gripOrigin.current = null
+      setPaneDrag(null)
       if (commit && origin.active && origin.outside) {
-        latest.current.arranged.find((pane) => pane.id === origin.id)?.onDetach?.();
-        return;
+        latest.current.arranged.find((pane) => pane.id === origin.id)?.onDetach?.()
+        return
       }
       if (commit && origin.active && origin.target)
-        reorder(movePaneOrder(latest.current.arranged, origin.id, origin.target));
+        reorder(movePaneOrder(latest.current.arranged, origin.id, origin.target))
     },
     key: (id, event) => {
       if (event.key === "Escape" && gripOrigin.current) {
-        event.preventDefault();
-        grip.end(false);
-        return;
+        event.preventDefault()
+        grip.end(false)
+        return
       }
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-        return;
-      event.preventDefault();
-      const toEnd = event.key === "ArrowRight" === (latest.current.direction === "ltr");
-      movePane(id, toEnd ? 1 : -1, true);
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+      event.preventDefault()
+      const toEnd = (event.key === "ArrowRight") === (latest.current.direction === "ltr")
+      movePane(id, toEnd ? 1 : -1, true)
     }
-  };
-  const canvasContext = useMemo(() => ({ ...canvas.context, movePane: (id, offset) => movePane(id, offset) }), [canvas.context, movePane]);
-  const movableCount = arranged.filter((pane) => pane.movable && !pane.hidden).length;
-  const [footers, setFooters] = useState(0);
+  }
+  const canvasContext = useMemo(
+    () => ({ ...canvas.context, movePane: (id, offset) => movePane(id, offset) }),
+    [canvas.context, movePane]
+  )
+  const movableCount = arranged.filter((pane) => pane.movable && !pane.hidden).length
+  const [footers, setFooters] = useState(0)
   const claimCampaigns = useCallback(() => {
-    setFooters((count) => count + 1);
-    return () => setFooters((count) => count - 1);
-  }, []);
-  const campaignSlot = useMemo(() => ({
-    label: labels.campaigns,
-    onOpen: (campaignId) => onScreenChange?.("leading", campaignId),
-    claim: claimCampaigns
-  }), [labels.campaigns, onScreenChange, claimCampaigns]);
+    setFooters((count) => count + 1)
+    return () => setFooters((count) => count - 1)
+  }, [])
+  const campaignSlot = useMemo(
+    () => ({
+      label: labels.campaigns,
+      onOpen: (campaignId) => onScreenChange?.("leading", campaignId),
+      claim: claimCampaigns
+    }),
+    [labels.campaigns, onScreenChange, claimCampaigns]
+  )
   const retainOverlay = useCallback(() => {
-    overlayCount.current += 1;
-    panel.current?.parentElement?.setAttribute("data-popup-open", "");
+    overlayCount.current += 1
+    panel.current?.parentElement?.setAttribute("data-popup-open", "")
     return () => {
-      overlayCount.current -= 1;
-      if (overlayCount.current === 0)
-        panel.current?.parentElement?.removeAttribute("data-popup-open");
-    };
-  }, []);
-  const changePinned = useCallback((next) => {
-    if (!mainActive)
-      return;
-    if (canvas.region !== first)
-      navigate(first);
-    setPresentation("docked");
-    setPinned(next);
-    saving.current = saving.current.then(() => onNavigationPinnedChange?.(next)).catch(onError);
-  }, [mainActive, canvas.region, first, navigate, onNavigationPinnedChange, onError]);
+      overlayCount.current -= 1
+      if (overlayCount.current === 0) panel.current?.parentElement?.removeAttribute("data-popup-open")
+    }
+  }, [])
+  const changePinned = useCallback(
+    (next) => {
+      if (!mainActive) return
+      if (canvas.region !== first) navigate(first)
+      setPresentation("docked")
+      setPinned(next)
+      saving.current = saving.current.then(() => onNavigationPinnedChange?.(next)).catch(onError)
+    },
+    [mainActive, canvas.region, first, navigate, onNavigationPinnedChange, onError]
+  )
   useEffect(() => {
-    if (canvas.peeking)
-      setPresentation("floating");
-  }, [canvas.peeking]);
+    if (canvas.peeking) setPresentation("floating")
+  }, [canvas.peeking])
   useEffect(() => {
-    if (!visible && panel.current?.contains(document.activeElement))
-      toggle.current?.focus({ preventScroll: true });
-  }, [visible, showMainControls]);
-  const navigationPinned = canvas.region === first && pinned;
-  const ToggleIcon = navigationPinned ? PanelLeftIcon : PanelLeftDashedIcon;
+    if (!visible && panel.current?.contains(document.activeElement)) toggle.current?.focus({ preventScroll: true })
+  }, [visible, showMainControls])
+  const navigationPinned = canvas.region === first && pinned
+  const ToggleIcon = navigationPinned ? PanelLeftIcon : PanelLeftDashedIcon
   const sidebarToggle = jsx_w77yafs4("div", {
     className: titlebar ? "windows-sidebar-toggle" : "main-sidebar-toggle",
     style: titlebar ? { width: 32 / zoom, height: 32 / zoom } : undefined,
@@ -776,7 +821,7 @@ export function DesktopWorkspace({
         className: "size-4 rtl:-scale-x-100"
       })
     })
-  });
+  })
   return jsxs_eh6c78nj(SidebarProvider, {
     open: docked,
     onOpenChange: changePinned,
@@ -816,10 +861,13 @@ export function DesktopWorkspace({
               jsx_w77yafs4("footer", {
                 className: "main-window-statusbar",
                 "data-atlas-footer": true,
-                children: statusBar === undefined ? jsx_w77yafs4(DesktopStatusBar, {
-                  openUrl: openLink,
-                  onError
-                }) : statusBar
+                children:
+                  statusBar === undefined
+                    ? jsx_w77yafs4(DesktopStatusBar, {
+                        openUrl: openLink,
+                        onError
+                      })
+                    : statusBar
               }),
               jsxs_eh6c78nj("div", {
                 ref: track,
@@ -860,57 +908,69 @@ export function DesktopWorkspace({
                                 children: navigation
                               })
                             }),
-                            footers === 0 && jsx_w77yafs4(NavigationCampaigns, {
-                              label: labels.campaigns,
-                              onOpen: campaignSlot.onOpen
-                            })
+                            footers === 0 &&
+                              jsx_w77yafs4(NavigationCampaigns, {
+                                label: labels.campaigns,
+                                onOpen: campaignSlot.onOpen
+                              })
                           ]
                         })
                       })
                     })
                   }),
                   arranged.map((pane, index) => {
-                    const edge = arranged.slice(0, index).some((other) => !other.hidden) ? "start" : "end";
-                    return jsxs_eh6c78nj("div", {
-                      className: "main-screen-pane",
-                      "data-screen-panel": pane.id,
-                      "data-pane-dragging": paneDrag?.id === pane.id || undefined,
-                      "data-pane-drop-target": paneDrag?.target === pane.id || undefined,
-                      "data-atlas-region": pane.id,
-                      "data-atlas-collapsed": canvas.sizes.panes[pane.id] === 0,
-                      "aria-label": pane.title,
-                      style: { width: canvas.sizes.panes[pane.id] },
-                      inert: !mainActive || pane.hidden,
-                      "aria-hidden": !mainActive || pane.hidden,
-                      children: [
-                        jsx_w77yafs4("div", {
-                          className: "main-screen-pane-body",
-                          "data-atlas-surface": pane.bare ? undefined : "",
-                          children: pane.children
-                        }),
-                        pane.resizable && (canvas.dragging === pane.id || !pane.hidden && !pane.maximized) && jsx_w77yafs4(PaneDivider, {
-                          direction,
-                          edge,
-                          onStart: () => canvas.divide.start(pane.id, edge),
-                          onDrag: (dx) => canvas.divide.drag(pane.id, dx),
-                          onEnd: canvas.divide.end
-                        }),
-                        pane.movable && mainActive && movableCount > 1 && !pane.hidden && !pane.maximized && jsx_w77yafs4("button", {
-                          type: "button",
-                          "data-no-drag": true,
-                          className: "desktop-shell-pane-grip",
-                          "aria-label": labels.movePane(pane.title),
-                          title: labels.movePane(pane.title),
-                          "aria-keyshortcuts": "ArrowLeft ArrowRight",
-                          onPointerDown: (event) => grip.down(pane.id, event),
-                          onPointerMove: grip.move,
-                          onPointerUp: () => grip.end(true),
-                          onPointerCancel: () => grip.end(false),
-                          onLostPointerCapture: () => grip.end(false),
-                          onKeyDown: (event) => grip.key(pane.id, event)
-                        })
-                      ]
-                    }, pane.id);
+                    const edge = arranged.slice(0, index).some((other) => !other.hidden) ? "start" : "end"
+                    return jsxs_eh6c78nj(
+                      "div",
+                      {
+                        className: "main-screen-pane",
+                        "data-screen-panel": pane.id,
+                        "data-pane-dragging": paneDrag?.id === pane.id || undefined,
+                        "data-pane-drop-target": paneDrag?.target === pane.id || undefined,
+                        "data-atlas-region": pane.id,
+                        "data-atlas-collapsed": canvas.sizes.panes[pane.id] === 0,
+                        "aria-label": pane.title,
+                        style: { width: canvas.sizes.panes[pane.id] },
+                        inert: !mainActive || pane.hidden,
+                        "aria-hidden": !mainActive || pane.hidden,
+                        children: [
+                          jsx_w77yafs4("div", {
+                            className: "main-screen-pane-body",
+                            "data-atlas-surface": pane.bare ? undefined : "",
+                            children: pane.children
+                          }),
+                          pane.resizable &&
+                            (canvas.dragging === pane.id || (!pane.hidden && !pane.maximized)) &&
+                            jsx_w77yafs4(PaneDivider, {
+                              direction,
+                              edge,
+                              onStart: () => canvas.divide.start(pane.id, edge),
+                              onDrag: (dx) => canvas.divide.drag(pane.id, dx),
+                              onEnd: canvas.divide.end
+                            }),
+                          pane.movable &&
+                            mainActive &&
+                            movableCount > 1 &&
+                            !pane.hidden &&
+                            !pane.maximized &&
+                            jsx_w77yafs4("button", {
+                              type: "button",
+                              "data-no-drag": true,
+                              className: "desktop-shell-pane-grip",
+                              "aria-label": labels.movePane(pane.title),
+                              title: labels.movePane(pane.title),
+                              "aria-keyshortcuts": "ArrowLeft ArrowRight",
+                              onPointerDown: (event) => grip.down(pane.id, event),
+                              onPointerMove: grip.move,
+                              onPointerUp: () => grip.end(true),
+                              onPointerCancel: () => grip.end(false),
+                              onLostPointerCapture: () => grip.end(false),
+                              onKeyDown: (event) => grip.key(pane.id, event)
+                            })
+                        ]
+                      },
+                      pane.id
+                    )
                   }),
                   jsx_w77yafs4("aside", {
                     className: "main-screen-trailing",
@@ -928,22 +988,23 @@ export function DesktopWorkspace({
           })
         })
       }),
-      (paneDrag !== null || canvas.dragging !== null) && jsx_w77yafs4("div", {
-        className: "desktop-shell-drag-shield",
-        "data-drag": paneDrag ? "pane" : "divider",
-        "aria-hidden": true
-      }),
+      (paneDrag !== null || canvas.dragging !== null) &&
+        jsx_w77yafs4("div", {
+          className: "desktop-shell-drag-shield",
+          "data-drag": paneDrag ? "pane" : "divider",
+          "aria-hidden": true
+        }),
       overlays
     ]
-  });
+  })
 }
 export function DetachedPaneGrip({ label, onDrop }) {
-  const origin = useRef(null);
-  const [dragging, setDragging] = useState(false);
+  const origin = useRef(null)
+  const [dragging, setDragging] = useState(false)
   const cancel = () => {
-    origin.current = null;
-    setDragging(false);
-  };
+    origin.current = null
+    setDragging(false)
+  }
   return jsxs_eh6c78nj(Fragment_8vg9x3sq, {
     children: [
       jsx_w77yafs4(Button, {
@@ -954,34 +1015,31 @@ export function DetachedPaneGrip({ label, onDrop }) {
         title: label,
         className: "shrink-0 cursor-grab touch-none",
         onPointerDown: (event) => {
-          if (event.button !== 0)
-            return;
-          origin.current = { x: event.clientX, y: event.clientY };
-          event.currentTarget.setPointerCapture(event.pointerId);
+          if (event.button !== 0) return
+          origin.current = { x: event.clientX, y: event.clientY }
+          event.currentTarget.setPointerCapture(event.pointerId)
         },
         onPointerMove: (event) => {
-          const start = origin.current;
-          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6)
-            setDragging(true);
+          const start = origin.current
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6) setDragging(true)
         },
         onPointerUp: () => {
-          const commit = dragging;
-          cancel();
-          if (commit)
-            onDrop();
+          const commit = dragging
+          cancel()
+          if (commit) onDrop()
         },
         onPointerCancel: cancel,
         onLostPointerCapture: cancel,
         onKeyDown: (event) => {
-          if (event.key === "Escape")
-            cancel();
+          if (event.key === "Escape") cancel()
         },
         children: "⋮⋮"
       }),
-      dragging && jsx_w77yafs4("div", {
-        "data-device-overlay": true,
-        className: "fixed inset-0 cursor-grabbing"
-      })
+      dragging &&
+        jsx_w77yafs4("div", {
+          "data-device-overlay": true,
+          className: "fixed inset-0 cursor-grabbing"
+        })
     ]
-  });
+  })
 }

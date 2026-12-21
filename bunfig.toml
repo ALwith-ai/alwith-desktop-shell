@@ -3,7 +3,6 @@ printWidth = 120
 semi = false
 trailingComma = "none"
 sortImports = true
-sortTailwindcss = true
 ignorePatterns = [
   "bun.lock",
   "**/node_modules/**",
@@ -19,6 +18,21 @@ ignorePatterns = [
   "package.json",
 ]
 
+[fmt.sortTailwindcss]
+
+[lint]
+typeAware = true
+typeCheck = true
+ignorePatterns = [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/target/**",
+    "**/coverage/**",
+    "Vendor/**",
+    "vendor/**",
+    "**/src-tauri/gen/**"
+]
 
 [run]
 bun = true

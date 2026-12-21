@@ -18,8 +18,17 @@ Object.assign(style, { setProperty: (name: string, value: string) => style.set(n
 // Other test files mock the Tauri core as a desktop window; this module runs as a browser page here.
 const core = await import("@tauri-apps/api/core")
 await mock.module("@tauri-apps/api/core", () => ({ ...core, isTauri: () => false }))
-const { clampZoomLevel, readZoomPreference, resetZoom, setZoomLevel, subscribeZoom, ZOOM_LEVELS, zoomIn, zoomLevel, zoomOut } =
-  await import("./zoom.js")
+const {
+  clampZoomLevel,
+  readZoomPreference,
+  resetZoom,
+  setZoomLevel,
+  subscribeZoom,
+  ZOOM_LEVELS,
+  zoomIn,
+  zoomLevel,
+  zoomOut
+} = await import("./zoom.js")
 
 test("levels follow U's steps and clamp to the nearest one", () => {
   expect(ZOOM_LEVELS).toEqual([0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2])
@@ -51,6 +60,7 @@ test("zooming steps through the levels, saves the preference and corrects native
 })
 
 test("the zoom module and feedback are published", () => {
-  for (const file of ["zoom.js", "zoom.d.ts", "zoom-feedback.js", "zoom-feedback.d.ts"]) expect(manifest.files).toContain(file)
+  for (const file of ["zoom.js", "zoom.d.ts", "zoom-feedback.js", "zoom-feedback.d.ts"])
+    expect(manifest.files).toContain(file)
   expect(manifest.exports["./zoom"]).toEqual({ types: "./zoom.d.ts", import: "./zoom.js" })
 })

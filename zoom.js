@@ -153,7 +153,13 @@ export async function initializeDesktopZoom() {
     document.addEventListener("keydown", (event) => {
       if (!event.ctrlKey || event.altKey || event.metaKey || event.isComposing || event.defaultPrevented) return
       const run =
-        event.key === "=" || event.key === "+" ? zoomIn : event.key === "-" ? zoomOut : event.key === "0" ? resetZoom : null
+        event.key === "=" || event.key === "+"
+          ? zoomIn
+          : event.key === "-"
+            ? zoomOut
+            : event.key === "0"
+              ? resetZoom
+              : null
       if (run === null) return
       event.preventDefault()
       void run().catch(report)

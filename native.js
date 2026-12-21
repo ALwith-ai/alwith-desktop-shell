@@ -20,7 +20,6 @@ export async function onDesktopMenu(action, handler) {
   return getCurrentWebviewWindow().listen(`alwith-shell:${action}`, handler)
 }
 
-
 const UPDATER_STATE = "alwith-desktop-shell:updater-state"
 const DISABLED = { type: "disabled", reason: "invalidConfiguration" }
 
@@ -77,10 +76,20 @@ const opening = new Map()
 export async function openDesktopSettings(title = "Settings", section = undefined, options = {}) {
   const tab = section ?? options.defaultSection
   const url = tab === undefined ? "/settings.html" : `/settings.html?tab=${encodeURIComponent(tab)}`
-  const existed = await openAuxWindow("settings", url, title, {
-    width: 760, height: 800, resizable: false, maximizable: false, minimizable: false,
-    ...(options.backgroundColor === undefined ? {} : { backgroundColor: options.backgroundColor })
-  }, options.attach)
+  const existed = await openAuxWindow(
+    "settings",
+    url,
+    title,
+    {
+      width: 760,
+      height: 800,
+      resizable: false,
+      maximizable: false,
+      minimizable: false,
+      ...(options.backgroundColor === undefined ? {} : { backgroundColor: options.backgroundColor })
+    },
+    options.attach
+  )
   if (existed && section !== undefined && isTauri()) {
     const { emitTo } = await import("@tauri-apps/api/event")
     await emitTo("settings", SETTINGS_CHANGE_SECTION, section)
@@ -95,27 +104,68 @@ export async function onSettingsSectionChange(handler) {
 }
 /** Reuse one guide window (U's user guide: 1000×760, resizable). */
 export function openDesktopGuide(title = "Guide") {
-  return openAuxWindow("guide", "/guide.html", title, { width: 1000, height: 760, minWidth: 640, minHeight: 480, center: true })
+  return openAuxWindow("guide", "/guide.html", title, {
+    width: 1000,
+    height: 760,
+    minWidth: 640,
+    minHeight: 480,
+    center: true
+  })
 }
 function openAuxWindow(label, url, title, options, attach = undefined) {
-  const pending = opening.get(label) ?? openWindow(label, url, title, options, attach).finally(() => { opening.delete(label) })
+  const pending =
+    opening.get(label) ??
+    openWindow(label, url, title, options, attach).finally(() => {
+      opening.delete(label)
+    })
   opening.set(label, pending)
   return pending
 }
 async function openWindow(label, url, title, options, attach) {
-  if (!isTauri()) { window.open(url, label); return false }
+  if (!isTauri()) {
+    window.open(url, label)
+    return false
+  }
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow")
   const existing = await WebviewWindow.getByLabel(label)
-  if (existing) { await attach?.(label); await existing.show(); await existing.setFocus(); return true }
+  if (existing) {
+    await attach?.(label)
+    await existing.show()
+    await existing.setFocus()
+    return true
+  }
   const win = new WebviewWindow(label, {
-    url, title, ...options,
-    hiddenTitle: true, titleBarStyle: "overlay", visible: false
+    url,
+    title,
+    ...options,
+    hiddenTitle: true,
+    titleBarStyle: "overlay",
+    visible: false
   })
   await new Promise((resolve, reject) => {
     let removeCreated, removeError
-    const cleanup = () => { removeCreated?.(); removeError?.() }
-    win.once("tauri://created", () => { cleanup(); resolve() }).then(stop => { removeCreated = stop }).catch(reject)
-    win.once("tauri://error", event => { cleanup(); reject(new Error(String(event.payload))) }).then(stop => { removeError = stop }).catch(reject)
+    const cleanup = () => {
+      removeCreated?.()
+      removeError?.()
+    }
+    win
+      .once("tauri://created", () => {
+        cleanup()
+        resolve()
+      })
+      .then((stop) => {
+        removeCreated = stop
+      })
+      .catch(reject)
+    win
+      .once("tauri://error", (event) => {
+        cleanup()
+        reject(new Error(String(event.payload)))
+      })
+      .then((stop) => {
+        removeError = stop
+      })
+      .catch(reject)
   })
   await attach?.(label)
   await win.show()
@@ -127,4 +177,6 @@ export async function closeDesktopSettings() {
   else window.close()
 }
 
-export function readBundledCliStatus(executable) { return invoke("plugin:alwith-desktop-shell|cli_status", { executable }) }
+export function readBundledCliStatus(executable) {
+  return invoke("plugin:alwith-desktop-shell|cli_status", { executable })
+}

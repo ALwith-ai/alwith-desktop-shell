@@ -146,7 +146,7 @@
     "@nyssance/atlas": "^0.1.17",
     "@nyssance/tsconfig": "^0.1.2",
     "@tauri-apps/api": "^3.0.0-alpha.4",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "react": "^19.3.1",
