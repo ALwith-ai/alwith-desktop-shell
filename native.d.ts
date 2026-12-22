@@ -23,6 +23,7 @@ export declare function onUpdaterState(handler: (state: DesktopUpdaterState) => 
 export declare function checkForUpdates(): Promise<DesktopUpdaterState>
 export declare function installUpdateAndRelaunch(expected?: Pick<DesktopUpdate, "version" | "signature">): Promise<void>
 export declare function confirmDialog(options: {
+  update?: boolean
   title: string
   message: string
   ok: string

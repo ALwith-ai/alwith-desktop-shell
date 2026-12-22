@@ -11,6 +11,7 @@ export function createDesktopUpdater(io) {
   let hooks = {}
   let started = null
   let prompting = false
+  let confirming = false
   let labels = desktopUpdateLabels((typeof navigator === "undefined" ? undefined : navigator.language) ?? "en")
   const prompted = new Set()
   const listeners = new Set()
@@ -49,7 +50,7 @@ export function createDesktopUpdater(io) {
   }
   const install = async () => {
     const confirmed = snapshot.state
-    if (snapshot.busy || confirmed.type !== "ready") return false
+    if (confirming || snapshot.busy || confirmed.type !== "ready") return false
     set({ busy: true, error: null })
     let installed = false
     try {
@@ -74,13 +75,19 @@ export function createDesktopUpdater(io) {
     }
     return installed
   }
+  const questionOpen = () => confirming || snapshot.prompt || snapshot.busy
   const confirmInstallAndRelaunch = async () => {
-    if (snapshot.state.type !== "ready") return false
-    if (!(await io.confirm(labels))) return false
+    if (snapshot.state.type !== "ready" || questionOpen()) return false
+    confirming = true
+    try {
+      if (!(await io.confirm(labels))) return false
+    } finally {
+      confirming = false
+    }
     return install()
   }
   const requestInstall = async () => {
-    if (snapshot.state.type !== "ready") return false
+    if (snapshot.state.type !== "ready" || questionOpen()) return false
     if (hooks.dialog === "custom") {
       set({ prompt: true, error: null })
       return false
@@ -128,6 +135,7 @@ const updater = createDesktopUpdater({
   install: installUpdateAndRelaunch,
   confirm: (labels) =>
     confirmDialog({
+      update: true,
       title: labels.relaunchTitle,
       message: labels.relaunchDescription,
       ok: labels.relaunchNow,

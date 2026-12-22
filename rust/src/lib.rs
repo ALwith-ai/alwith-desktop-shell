@@ -94,9 +94,26 @@ async fn choose_folder(default_path: Option<String>) -> Result<Option<String>, S
     Ok(dialog.pick_folder().await.map(|folder| folder.path().to_string_lossy().into_owned()))
 }
 
+// Each webview owns an updater, but all windows share one native relaunch question.
+static UPDATE_DIALOG: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// The platform's confirmation dialog; `true` when the user chooses `ok`.
 #[tauri::command]
-async fn confirm(title: String, message: String, ok: String, cancel: String) -> bool {
+async fn confirm(
+    title: String,
+    message: String,
+    ok: String,
+    cancel: String,
+    update: Option<bool>,
+) -> bool {
+    let _guard = if update == Some(true) {
+        let Ok(guard) = UPDATE_DIALOG.try_lock() else {
+            return false;
+        };
+        Some(guard)
+    } else {
+        None
+    };
     use rfd::{MessageButtons, MessageDialogResult, MessageLevel};
     let result = rfd::AsyncMessageDialog::new()
         .set_level(MessageLevel::Info)
@@ -105,7 +122,8 @@ async fn confirm(title: String, message: String, ok: String, cancel: String) -> 
         .set_buttons(MessageButtons::OkCancelCustom(ok.clone(), cancel))
         .show()
         .await;
-    matches!(result, MessageDialogResult::Ok) || matches!(result, MessageDialogResult::Custom(choice) if choice == ok)
+    matches!(result, MessageDialogResult::Ok)
+        || matches!(result, MessageDialogResult::Custom(choice) if choice == ok)
 }
 
 type ShellStatus = std::sync::Mutex<Result<ShellState, String>>;
@@ -356,4 +374,24 @@ pub fn install_native(app: &tauri::AppHandle) -> Result<ShellState, Box<dyn std:
     let _ = window;
     atlas_tauri::install(app)?;
     Ok(ShellState { platform: std::env::consts::OS, backdrop, updates: updates_configured(app.config()) })
+}
+
+#[cfg(test)]
+mod dialog_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn another_window_cannot_open_a_second_update_dialog() {
+        let _open = UPDATE_DIALOG.lock().await;
+        assert!(
+            !confirm(
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                Some(true)
+            )
+            .await
+        );
+    }
 }

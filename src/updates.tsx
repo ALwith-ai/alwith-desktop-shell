@@ -68,6 +68,7 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
   let hooks: DesktopUpdaterHooks = {}
   let started: Promise<void> | null = null
   let prompting = false
+  let confirming = false
   let labels: DesktopUpdateLabels = desktopUpdateLabels(
     (typeof navigator === "undefined" ? undefined : navigator.language) ?? "en"
   )
@@ -114,7 +115,7 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
   /** Prepare, re-check the release the user confirmed, then install it. Resolves whether it started. */
   const install = async (): Promise<boolean> => {
     const confirmed = snapshot.state
-    if (snapshot.busy || confirmed.type !== "ready") return false
+    if (confirming || snapshot.busy || confirmed.type !== "ready") return false
     set({ busy: true, error: null })
     let installed = false
     try {
@@ -141,15 +142,22 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
     return installed
   }
 
+  const questionOpen = () => confirming || snapshot.prompt || snapshot.busy
+
   const confirmInstallAndRelaunch = async (): Promise<boolean> => {
-    if (snapshot.state.type !== "ready") return false
-    if (!(await io.confirm(labels))) return false
+    if (snapshot.state.type !== "ready" || questionOpen()) return false
+    confirming = true
+    try {
+      if (!(await io.confirm(labels))) return false
+    } finally {
+      confirming = false
+    }
     return install()
   }
 
   /** Ask now: the application's dialog (`custom`) or the platform's. */
   const requestInstall = async (): Promise<boolean> => {
-    if (snapshot.state.type !== "ready") return false
+    if (snapshot.state.type !== "ready" || questionOpen()) return false
     if (hooks.dialog === "custom") {
       set({ prompt: true, error: null })
       return false
@@ -203,6 +211,7 @@ const updater = createDesktopUpdater({
   install: installUpdateAndRelaunch,
   confirm: (labels) =>
     confirmDialog({
+      update: true,
       title: labels.relaunchTitle,
       message: labels.relaunchDescription,
       ok: labels.relaunchNow,

@@ -176,3 +176,52 @@ test("status text covers every state", () => {
   ).toBe("Downloading update 25%")
   expect(desktopUpdateLabels("zh-CN").staging).toBe("正在准备更新…")
 })
+
+test("automatic and repeated manual requests share one open question until cancellation", async () => {
+  const fake = fakeIo()
+  const answer = Promise.withResolvers<boolean>()
+  let count = 0
+  fake.io.confirm = () => {
+    count++
+    return answer.promise
+  }
+  const updater = createDesktopUpdater(fake.io)
+  await updater.start(true)
+  fake.emit(ready("1.1.0"))
+  const clicks = [updater.confirmInstallAndRelaunch(), updater.requestInstall(), updater.confirmInstallAndRelaunch()]
+  expect(count).toBe(1)
+  answer.resolve(false)
+  expect(await Promise.all(clicks)).toEqual([false, false, false])
+  expect(fake.calls.install).toEqual([])
+  await updater.confirmInstallAndRelaunch()
+  expect(count).toBe(2)
+})
+
+test("a failed question can be retried and preparation blocks new questions", async () => {
+  const fake = fakeIo(ready("1.1.0"))
+  const ask = fake.io.confirm
+  fake.io.confirm = () => Promise.reject(new Error("dialog failed"))
+  const updater = createDesktopUpdater(fake.io)
+  await updater.start()
+  await expect(updater.confirmInstallAndRelaunch()).rejects.toThrow("dialog failed")
+  fake.io.confirm = ask
+  updater.configure({
+    prepare: async () => {
+      expect(await updater.requestInstall()).toBe(false)
+    }
+  })
+  expect(await updater.confirmInstallAndRelaunch()).toBe(true)
+  expect(fake.calls.confirm).toBe(1)
+  expect(fake.calls.install).toHaveLength(1)
+})
+
+test("an open question installs the latest ready release when accepted", async () => {
+  const fake = fakeIo(ready("1.1.0"))
+  const updater = createDesktopUpdater(fake.io)
+  await updater.start()
+  const pending = updater.confirmInstallAndRelaunch()
+  fake.emit(ready("1.2.0"))
+  expect(await pending).toBe(true)
+  expect(fake.calls.confirm).toBe(1)
+  expect(fake.calls.install).toEqual([{ version: "1.2.0", signature: "sig-1.2.0" }])
+})

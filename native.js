@@ -55,9 +55,9 @@ export async function installUpdateAndRelaunch(expected) {
 }
 
 /** The platform's confirmation dialog; `true` when the user chooses `ok`. */
-export async function confirmDialog({ title, message, ok, cancel }) {
+export async function confirmDialog({ title, message, ok, cancel, update = false }) {
   if (!isTauri()) return window.confirm(`${title}\n\n${message}`)
-  return invoke("plugin:alwith-desktop-shell|confirm", { title, message, ok, cancel })
+  return invoke("plugin:alwith-desktop-shell|confirm", { title, message, ok, cancel, update })
 }
 
 /** The platform's folder dialog for a draft's new project; `null` when the user cancels or outside the desktop. */
