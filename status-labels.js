@@ -41,7 +41,8 @@ const navigationLabels = {
     movePane: "移动“{{title}}”",
     resizePanes: "调整分屏，双击恢复等宽",
     pullToNextScreen: "继续拖动移至下一屏",
-    releaseToNextScreen: "松开移至下一屏"
+    releaseToNextScreen: "松开移至下一屏",
+    swapPanes: "交换位置"
   },
   en: {
     pin: "Pin sidebar",
@@ -53,7 +54,8 @@ const navigationLabels = {
     movePane: "Move {{title}}",
     resizePanes: "Resize split, double-click to even it out",
     pullToNextScreen: "Drag further to move to the next screen",
-    releaseToNextScreen: "Release to move to the next screen"
+    releaseToNextScreen: "Release to move to the next screen",
+    swapPanes: "Swap places"
   }
 }
 /** The main window's chrome names: the sidebar toggle, canvas pagination and overview, the campaign slot and pane grips. */

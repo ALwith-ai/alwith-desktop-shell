@@ -28,7 +28,8 @@ void mock.module("@nyssance/atlas/react", () => ({
   }
 }))
 
-const { DesktopTitleBarContext, DesktopWorkspace, dividerPull, useDesktopCanvas } = await import("./workspace.js")
+const { DesktopTitleBarContext, DesktopWorkspace, dividerPull, swapPaneOrder, useDesktopCanvas } =
+  await import("./workspace.js")
 
 test.each([
   { external: false, expected: 32 },
@@ -109,4 +110,44 @@ test("a split carries a labelled, focusable separator", () => {
   expect(html).toContain('role="separator"')
   expect(html).toContain('aria-label="Resize split, double-click to even it out"')
   expect(html).toContain('tabindex="0"')
+})
+
+test("two movable panes trade places; a fixed or hidden pane does not", () => {
+  const panes = [
+    { id: "chat", movable: true },
+    { id: "browser" },
+    { id: "preview", movable: true },
+    { id: "files", movable: true },
+    { id: "device", movable: true, hidden: true }
+  ]
+  expect(swapPaneOrder(panes, "chat", "files")).toEqual(["files", "preview", "chat", "device"])
+  expect(swapPaneOrder(panes, "chat", "browser")).toBeNull()
+  expect(swapPaneOrder(panes, "chat", "device")).toBeNull()
+  expect(swapPaneOrder(panes, "chat", "leading")).toBeNull()
+  expect(swapPaneOrder(panes, "chat", "chat")).toBeNull()
+})
+
+test("the overview offers a swap only between movable panes", () => {
+  canvasOptions.length = 0
+  renderToStaticMarkup(
+    createElement(DesktopWorkspace, {
+      navigation: null,
+      panes: [
+        { id: "chat", title: "Chat", children: null, movable: true },
+        { id: "preview", title: "Preview", children: null, movable: true },
+        { id: "browser", title: "Browser", children: null }
+      ],
+      statusBar: null,
+      trackpad: false
+    })
+  )
+  const { drop } = (
+    canvasOptions[0] as {
+      overview: { drop: { zones: (from: string, to: string) => readonly string[]; label: () => string } }
+    }
+  ).overview
+  expect(drop.zones("chat", "preview")).toEqual(["swap"])
+  expect(drop.zones("chat", "browser")).toEqual([])
+  expect(drop.zones("chat", "navigation")).toEqual([])
+  expect(drop.label()).toBe("Swap places")
 })

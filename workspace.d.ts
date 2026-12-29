@@ -66,6 +66,12 @@ export declare function movePaneOrder(
   id: string,
   target: string
 ): string[]
+/** The movable panes' order after `a` and `b` trade places; null when they cannot, as either is fixed or hidden. */
+export declare function swapPaneOrder(
+  panes: readonly Pick<DesktopPane, "id" | "movable" | "hidden">[],
+  a: string,
+  b: string
+): string[] | null
 /**
  * A divider at `raw`, the width its pane would have under the pointer: the pane stops at its bounds, `progress` runs
  * from 0 to 1 while the pointer goes on past the minimum, and at 1 releasing parts the two panes.

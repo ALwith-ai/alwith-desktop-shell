@@ -48,6 +48,11 @@ export function movePaneOrder(panes, id, target) {
   order.splice(to, 0, id)
   return order
 }
+export function swapPaneOrder(panes, a, b) {
+  const free = (id) => panes.some((pane) => pane.id === id && pane.movable && !pane.hidden)
+  if (a === b || !free(a) || !free(b)) return null
+  return panes.filter((pane) => pane.movable).map((pane) => (pane.id === a ? b : pane.id === b ? a : pane.id))
+}
 const TRANSFER_THRESHOLD = 100
 const TRANSFER_BUFFER = 8
 export function dividerPull(raw, bounds) {
@@ -191,7 +196,8 @@ function useWorkspaceCanvas({
   trackpad,
   nativeTitleBarDrag,
   openLink,
-  onError
+  onError,
+  onSwap
 }) {
   const insetTop = useContext(DesktopTitleBarContext) ? 0 : desktopDefaults.insetTop
   const [initialDirection] = useState(direction)
@@ -215,7 +221,11 @@ function useWorkspaceCanvas({
     () => root.current?.closest("[data-main-screen]")?.querySelector(".main-window-statusbar") ?? null,
     []
   )
-  const { pages: pagesLabel, page: pageLabel, overview: overviewLabel } = labels
+  const { pages: pagesLabel, page: pageLabel, overview: overviewLabel, swapPanes: swapLabel } = labels
+  const swap = useRef(onSwap)
+  useLayoutEffect(() => {
+    swap.current = onSwap
+  })
   const {
     ref: atlasRef,
     atlas: api,
@@ -227,7 +237,15 @@ function useWorkspaceCanvas({
         insetTop,
         initialRegion: screen === "leading" ? "leading" : first,
         pagination: { container: statusbar, label: pagesLabel, pageLabel: (index) => pageLabel(index + 1) },
-        overview: { footer: statusbar, label: overviewLabel },
+        overview: {
+          footer: statusbar,
+          label: overviewLabel,
+          drop: {
+            zones: (from, to) => (swap.current(from, to, false) ? ["swap"] : []),
+            onDrop: ({ from, to }) => void swap.current(from, to, true),
+            label: () => swapLabel
+          }
+        },
         manageInert: false,
         navigationPinned: pinned,
         hoverNavigation: screen === "main",
@@ -241,7 +259,19 @@ function useWorkspaceCanvas({
           flushSync(() => setViewportWidth(node.clientWidth))
         }
       }),
-      [initialDirection, insetTop, screen, first, pagesLabel, pageLabel, overviewLabel, statusbar, pinned, trackpad]
+      [
+        initialDirection,
+        insetTop,
+        screen,
+        first,
+        pagesLabel,
+        pageLabel,
+        overviewLabel,
+        swapLabel,
+        statusbar,
+        pinned,
+        trackpad
+      ]
     )
   )
   const ref = useCallback(
@@ -677,7 +707,18 @@ export function DesktopWorkspace({
   const fullscreen = useWindowFullscreen()
   const [pinned, setPinned] = useState(initialNavigationPinned)
   const [presentation, setPresentation] = useState(initialNavigationPinned ? "docked" : "floating")
+  const arrangedNow = useRef(arranged)
+  useLayoutEffect(() => {
+    arrangedNow.current = arranged
+  })
+  const swapPanes = useRef(() => {})
+  const onSwap = useCallback((a, b, commit) => {
+    const order = swapPaneOrder(arrangedNow.current, a, b)
+    if (order && commit) swapPanes.current(order)
+    return order !== null
+  }, [])
   const canvas = useWorkspaceCanvas({
+    onSwap,
     screen,
     pinned,
     onScreenChange,
@@ -710,18 +751,22 @@ export function DesktopWorkspace({
   const slide = useRef(null)
   const panesDrawn = () => [...(track.current?.querySelectorAll(":scope > [data-screen-panel]") ?? [])]
   const reorder = useCallback(
-    (order, focus = null) => {
+    (order, focus = null, animate = true) => {
       const current = latest.current.arranged.filter((pane) => pane.movable).map((pane) => pane.id)
       if (order.join("\x00") === current.join("\x00")) return
-      slide.current = {
-        from: new Map(panesDrawn().map((node) => [node.dataset.screenPanel, node.getBoundingClientRect().left])),
-        focus
-      }
+      if (animate)
+        slide.current = {
+          from: new Map(panesDrawn().map((node) => [node.dataset.screenPanel, node.getBoundingClientRect().left])),
+          focus
+        }
       setPaneOrder(order)
       orderSaving.current = orderSaving.current.then(() => onPaneOrderChange?.(order)).catch(onError)
     },
     [onPaneOrderChange, onError]
   )
+  useLayoutEffect(() => {
+    swapPanes.current = (order) => reorder(order, null, false)
+  })
   const movePane = useCallback(
     (id, offset, focus = false) => {
       const { arranged } = latest.current

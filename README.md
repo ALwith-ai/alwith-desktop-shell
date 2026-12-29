@@ -105,6 +105,8 @@ window chrome.
   moves on to the following screen whole. `hidden` collapses a pane to no width and keeps its content mounted;
   a pane without it cannot be hidden. `maximized` gives a pane a whole screen, and `resizable` puts a divider
   on the edge it shares with its neighbour: its start edge, or its end edge while it leads its screen.
+  In the overview, dropping one movable pane's thumbnail on another's trades their places; `labels.swapPanes`
+  names the drop.
 - A divider stops its pane at the minimum width. Pulling further shows a cover that deepens with the distance;
   releasing once it reads "Release to move to the next screen" parts the two panes onto separate screens, and
   releasing earlier keeps the split. Double-click the divider for the automatic split; it is focusable and the

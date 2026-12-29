@@ -102,6 +102,17 @@ export function movePaneOrder(
   return order
 }
 
+/** The movable panes' order after `a` and `b` trade places; null when they cannot, as either is fixed or hidden. */
+export function swapPaneOrder(
+  panes: readonly Pick<DesktopPane, "id" | "movable" | "hidden">[],
+  a: string,
+  b: string
+): string[] | null {
+  const free = (id: string): boolean => panes.some((pane) => pane.id === id && pane.movable && !pane.hidden)
+  if (a === b || !free(a) || !free(b)) return null
+  return panes.filter((pane) => pane.movable).map((pane) => (pane.id === a ? b : pane.id === b ? a : pane.id))
+}
+
 export interface DesktopWorkspaceLabels {
   pin: string
   unpin: string
@@ -116,6 +127,8 @@ export interface DesktopWorkspaceLabels {
   /** Shown while a divider is pulled past a pane's minimum width, before and once releasing parts the two panes. */
   pullToNextScreen: string
   releaseToNextScreen: string
+  /** Shown over an overview thumbnail another pane's thumbnail is dragged onto. */
+  swapPanes: string
 }
 
 // A divider pulled this far past a pane's minimum width parts the two panes on release; the first few pixels show nothing.
@@ -312,8 +325,11 @@ function useWorkspaceCanvas({
   trackpad,
   nativeTitleBarDrag,
   openLink,
-  onError
+  onError,
+  onSwap
 }: {
+  /** Whether two panes can trade places; with `commit`, their overview thumbnails were dropped on one another. */
+  onSwap: (a: string, b: string, commit: boolean) => boolean
   screen: DesktopScreen
   pinned: boolean
   onScreenChange?: (screen: DesktopScreen) => void
@@ -351,7 +367,11 @@ function useWorkspaceCanvas({
     () => root.current?.closest("[data-main-screen]")?.querySelector<HTMLElement>(".main-window-statusbar") ?? null,
     []
   )
-  const { pages: pagesLabel, page: pageLabel, overview: overviewLabel } = labels
+  const { pages: pagesLabel, page: pageLabel, overview: overviewLabel, swapPanes: swapLabel } = labels
+  const swap = useRef(onSwap)
+  useLayoutEffect(() => {
+    swap.current = onSwap
+  })
   const {
     ref: atlasRef,
     atlas: api,
@@ -363,7 +383,16 @@ function useWorkspaceCanvas({
         insetTop,
         initialRegion: screen === "leading" ? "leading" : first,
         pagination: { container: statusbar, label: pagesLabel, pageLabel: (index: number) => pageLabel(index + 1) },
-        overview: { footer: statusbar, label: overviewLabel },
+        overview: {
+          footer: statusbar,
+          label: overviewLabel,
+          // Movable panes trade places by dropping one thumbnail on another.
+          drop: {
+            zones: (from: string, to: string) => (swap.current(from, to, false) ? (["swap"] as const) : []),
+            onDrop: ({ from, to }: { from: string; to: string }) => void swap.current(from, to, true),
+            label: () => swapLabel
+          }
+        },
         manageInert: false,
         navigationPinned: pinned,
         hoverNavigation: screen === "main",
@@ -377,7 +406,19 @@ function useWorkspaceCanvas({
           flushSync(() => setViewportWidth(node.clientWidth))
         }
       }),
-      [initialDirection, insetTop, screen, first, pagesLabel, pageLabel, overviewLabel, statusbar, pinned, trackpad]
+      [
+        initialDirection,
+        insetTop,
+        screen,
+        first,
+        pagesLabel,
+        pageLabel,
+        overviewLabel,
+        swapLabel,
+        statusbar,
+        pinned,
+        trackpad
+      ]
     )
   )
   const ref = useCallback(
@@ -912,7 +953,19 @@ export function DesktopWorkspace({
   const [presentation, setPresentation] = useState<"docked" | "floating">(
     initialNavigationPinned ? "docked" : "floating"
   )
+  // Dropping one overview thumbnail on another trades two movable panes' places. Atlas animates the surfaces there.
+  const arrangedNow = useRef(arranged)
+  useLayoutEffect(() => {
+    arrangedNow.current = arranged
+  })
+  const swapPanes = useRef<(order: string[]) => void>(() => {})
+  const onSwap = useCallback((a: string, b: string, commit: boolean): boolean => {
+    const order = swapPaneOrder(arrangedNow.current, a, b)
+    if (order && commit) swapPanes.current(order)
+    return order !== null
+  }, [])
   const canvas = useWorkspaceCanvas({
+    onSwap,
     screen,
     pinned,
     onScreenChange,
@@ -949,18 +1002,22 @@ export function DesktopWorkspace({
     ...(track.current?.querySelectorAll<HTMLElement>(":scope > [data-screen-panel]") ?? [])
   ]
   const reorder = useCallback(
-    (order: string[], focus: string | null = null): void => {
+    (order: string[], focus: string | null = null, animate = true): void => {
       const current = latest.current.arranged.filter((pane) => pane.movable).map((pane) => pane.id)
       if (order.join("\0") === current.join("\0")) return
-      slide.current = {
-        from: new Map(panesDrawn().map((node) => [node.dataset.screenPanel!, node.getBoundingClientRect().left])),
-        focus
-      }
+      if (animate)
+        slide.current = {
+          from: new Map(panesDrawn().map((node) => [node.dataset.screenPanel!, node.getBoundingClientRect().left])),
+          focus
+        }
       setPaneOrder(order)
       orderSaving.current = orderSaving.current.then(() => onPaneOrderChange?.(order)).catch(onError)
     },
     [onPaneOrderChange, onError]
   )
+  useLayoutEffect(() => {
+    swapPanes.current = (order) => reorder(order, null, false)
+  })
   const movePane = useCallback(
     (id: string, offset: -1 | 1, focus = false): boolean => {
       const { arranged } = latest.current
