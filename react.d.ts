@@ -7,6 +7,11 @@ export interface DesktopNavigationLabels {
   overview: string
   campaigns: string
   movePane: (title: string) => string
+  /** The divider between two panes that share a screen. */
+  resizePanes: string
+  /** Shown while a divider is pulled past a pane's minimum width, before and once releasing parts the two panes. */
+  pullToNextScreen: string
+  releaseToNextScreen: string
 }
 export declare function desktopNavigationLabels(language: string): DesktopNavigationLabels
 export declare function DesktopHeader(props: {

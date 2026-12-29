@@ -354,6 +354,48 @@ html[data-window-backdrop="acrylic"]
 .desktop-shell-divider[data-edge="end"]:dir(rtl) {
   translate: -50% 0;
 }
+.desktop-shell-divider:focus-visible {
+  outline: none;
+  background-color: var(--ring);
+}
+/*
+ * A divider pulled past its pane's minimum width: the pane stops, and this cover deepens until releasing parts the
+ * two panes onto separate screens.
+ */
+.desktop-shell-transfer {
+  position: absolute;
+  inset: 0 var(--atlas-gutter, 3px);
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  border-radius: var(--atlas-surface-radius, 14px);
+  background-color: color-mix(in srgb, var(--ring) calc(6% + var(--transfer, 0) * 14%), transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.desktop-shell-transfer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 13%);
+  font-size: 12px;
+  font-weight: 500;
+}
+.desktop-shell-transfer[data-active] > span {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-shell-transfer > span {
+    transition:
+      background-color 120ms,
+      color 120ms;
+  }
+}
 /*
  * A movable pane's grip, centred on its top edge as iPadOS draws a split view's handle. It shows while the pane is
  * hovered, while it has focus and while it is dragged; dragging it onto another pane moves the pane there.

@@ -66,6 +66,14 @@ export declare function movePaneOrder(
   id: string,
   target: string
 ): string[]
+/**
+ * A divider at `raw`, the width its pane would have under the pointer: the pane stops at its bounds, `progress` runs
+ * from 0 to 1 while the pointer goes on past the minimum, and at 1 releasing parts the two panes.
+ */
+export declare function dividerPull(
+  raw: number,
+  bounds: { min: number; max: number }
+): { width: number; progress: number; parts: boolean }
 export declare const DesktopCanvasContext: Context<DesktopCanvas | null>
 export declare function useDesktopCanvas(): DesktopCanvas | null
 /** Portaled menus opened from the navigation retain its floating surface until they close. */

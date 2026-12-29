@@ -28,7 +28,7 @@ void mock.module("@nyssance/atlas/react", () => ({
   }
 }))
 
-const { DesktopTitleBarContext, DesktopWorkspace, useDesktopCanvas } = await import("./workspace.js")
+const { DesktopTitleBarContext, DesktopWorkspace, dividerPull, useDesktopCanvas } = await import("./workspace.js")
 
 test.each([
   { external: false, expected: 32 },
@@ -82,3 +82,31 @@ test.each([{ regions: ["chat", "preview"] }, { regions: ["preview", "chat"] }, {
     }
   }
 )
+
+test("a divider stops at its pane's bounds and parts the panes only once pulled well past the minimum", () => {
+  const bounds = { min: 320, max: 900 }
+  expect(dividerPull(500.4, bounds)).toEqual({ width: 500, progress: 0, parts: false })
+  expect(dividerPull(1200, bounds)).toEqual({ width: 900, progress: 0, parts: false })
+  // The first pixels past the minimum show nothing, so a pane resting at its minimum is not a warning.
+  expect(dividerPull(314, bounds)).toEqual({ width: 320, progress: 0, parts: false })
+  expect(dividerPull(266, bounds)).toEqual({ width: 320, progress: 0.5, parts: false })
+  expect(dividerPull(220, bounds)).toEqual({ width: 320, progress: 1, parts: true })
+  expect(dividerPull(-40, bounds)).toEqual({ width: 320, progress: 1, parts: true })
+})
+
+test("a split carries a labelled, focusable separator", () => {
+  const html = renderToStaticMarkup(
+    createElement(DesktopWorkspace, {
+      navigation: null,
+      panes: [
+        { id: "chat", title: "Chat", children: null },
+        { id: "preview", title: "Preview", children: null, resizable: true }
+      ],
+      statusBar: null,
+      trackpad: false
+    })
+  )
+  expect(html).toContain('role="separator"')
+  expect(html).toContain('aria-label="Resize split, double-click to even it out"')
+  expect(html).toContain('tabindex="0"')
+})

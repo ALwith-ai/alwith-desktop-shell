@@ -4,7 +4,7 @@ import { useAtlas } from "@nyssance/atlas/react"
 import { attachWindowDrag, tauriTrackpad } from "@nyssance/atlas/tauri"
 import { getIdentifier } from "@tauri-apps/api/app"
 import { invoke, isTauri } from "@tauri-apps/api/core"
-import { PanelLeftDashedIcon, PanelLeftIcon } from "lucide-react"
+import { ArrowRightIcon, PanelLeftDashedIcon, PanelLeftIcon } from "lucide-react"
 import {
   createContext,
   type CSSProperties,
@@ -111,6 +111,31 @@ export interface DesktopWorkspaceLabels {
   campaigns: string
   /** The grip's accessible name for a pane, by title. */
   movePane: (title: string) => string
+  /** The divider between two panes that share a screen. */
+  resizePanes: string
+  /** Shown while a divider is pulled past a pane's minimum width, before and once releasing parts the two panes. */
+  pullToNextScreen: string
+  releaseToNextScreen: string
+}
+
+// A divider pulled this far past a pane's minimum width parts the two panes on release; the first few pixels show nothing.
+const TRANSFER_THRESHOLD = 100
+const TRANSFER_BUFFER = 8
+
+/**
+ * A divider at `raw`, the width its pane would have under the pointer: the pane stops at its bounds, `progress` runs
+ * from 0 to 1 while the pointer goes on past the minimum, and at 1 releasing parts the two panes.
+ */
+export function dividerPull(
+  raw: number,
+  bounds: { min: number; max: number }
+): { width: number; progress: number; parts: boolean } {
+  const past = Math.max(0, bounds.min - raw)
+  return {
+    width: Math.round(Math.max(bounds.min, Math.min(bounds.max, raw))),
+    progress: Math.min(1, Math.max(0, (past - TRANSFER_BUFFER) / (TRANSFER_THRESHOLD - TRANSFER_BUFFER))),
+    parts: past >= TRANSFER_THRESHOLD
+  }
 }
 
 const isMac = () => typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac")
@@ -266,7 +291,8 @@ function groupRegion(
     .filter((region) => (geometry.regions[region]?.offsetWidth ?? 0) > 0)
     .map((region) => geometry.regions[region]?.dataset.atlasRegion)
   return (
-    (preferred && names.includes(preferred) ? preferred : undefined) ??
+    // The pinned navigation belongs to the first screen, but is not a content destination.
+    (preferred && preferred !== "navigation" && names.includes(preferred) ? preferred : undefined) ??
     paneIds.find((id) => names.includes(id)) ??
     (["trailing", "leading"] as const).find((name) => names.includes(name)) ??
     paneIds[0]
@@ -314,6 +340,7 @@ function useWorkspaceCanvas({
   const [moving, setMoving] = useState(false)
   const [peeking, setPeeking] = useState(false)
   const [dragging, setDragging] = useState<string | null>(null)
+  const [transfer, setTransfer] = useState<{ id: string; progress: number } | null>(null)
   const divider = useRef(false)
   const pending = useRef<{ region: DesktopCanvasRegion; animate: boolean } | null>(null)
   const callbacks = useRef({ onScreenChange, onRegionChange, screen, paneIds, region })
@@ -468,10 +495,17 @@ function useWorkspaceCanvas({
 
   // Rebuild once per geometry change, then return to the region the host asked for or the one on screen.
   const appliedKey = useRef<string | null>(null)
+  const appliedViewport = useRef(0)
   useLayoutEffect(() => {
     if (!api || viewportWidth === 0 || appliedKey.current === geometryKey || divider.current) return
     appliedKey.current = geometryKey
-    const target = pending.current ?? { region: callbacks.current.region, animate: false }
+    // A page dot selects a screen before the move settles; a window resize in between keeps that selection.
+    const resizing = appliedViewport.current > 0 && appliedViewport.current !== viewportWidth
+    appliedViewport.current = viewportWidth
+    const current = resizing
+      ? groupRegion(api, api.getGeometry().selected, callbacks.current.paneIds, api.getState().activeRegion)
+      : callbacks.current.region
+    const target = pending.current ?? { region: current, animate: false }
     api.refresh({ direction })
     pending.current = null
     show(target.region, target.animate, true)
@@ -521,9 +555,13 @@ function useWorkspaceCanvas({
   const dragStart = useRef(0)
   const dragSign = useRef(-1)
   const dragBounds = useRef({ min: 0, max: 0 })
+  const dragParts = useRef(false)
+  const dragRequested = useRef<number | undefined>(undefined)
   const divide = {
     start: (id: string, edge: "start" | "end"): void => {
       dragStart.current = sizes.panes[id] ?? 0
+      dragRequested.current = requested[id]
+      dragParts.current = false
       // Dragging the start edge outward (toward the start) widens the pane; the end edge widens it toward the end.
       dragSign.current = edge === "start" ? -1 : 1
       const geometry = api?.getGeometry()
@@ -535,22 +573,46 @@ function useWorkspaceCanvas({
       const minimum = panes.find((pane) => pane.id === id)?.min ?? MIN_BLOCK_WIDTH
       const sharedWidth = names.includes("navigation") ? screenWidth : viewportWidth
       const reserved = siblings.reduce((sum, pane) => sum + (pane.min ?? MIN_BLOCK_WIDTH), 0)
-      // A positive undersized request moves this pane to the next screen; zero means automatic sizing.
-      // Expanding it must preserve the other panes' minimum widths.
-      dragBounds.current = { min: 1, max: Math.max(minimum, sharedWidth - reserved) }
+      // The pane stops at its minimum width while the pointer goes on; expanding it preserves the other panes' minimums.
+      dragBounds.current = { min: minimum, max: Math.max(minimum, sharedWidth - reserved) }
       divider.current = true
       setDragging(id)
       api?.cancelInput()
     },
     drag: (id: string, dx: number): void => {
-      const next = Math.round(
-        Math.max(dragBounds.current.min, Math.min(dragBounds.current.max, dragStart.current + dragSign.current * dx))
+      const { width, progress, parts } = dividerPull(dragStart.current + dragSign.current * dx, dragBounds.current)
+      setRequested((current) => (current[id] === width ? current : { ...current, [id]: width }))
+      dragParts.current = parts
+      setTransfer((current) =>
+        progress === 0 ? null : current?.id === id && current.progress === progress ? current : { id, progress }
       )
-      setRequested((current) => (current[id] === next ? current : { ...current, [id]: next }))
     },
-    end: (): void => {
+    /** A cancelled drag returns to the width it started from. */
+    end: (id: string, commit: boolean): void => {
+      const before = dragRequested.current
+      // A positive undersized request no longer fits beside the neighbour, so the two panes part.
+      const parted = commit && dragParts.current
+      if (parted || !commit)
+        setRequested((current) => {
+          const next = { ...current }
+          if (parted) next[id] = 1
+          else if (before === undefined) delete next[id]
+          else next[id] = before
+          return next
+        })
+      dragParts.current = false
+      setTransfer(null)
       divider.current = false
       setDragging(null)
+    },
+    /** Back to the automatic split. */
+    reset: (id: string): void => {
+      setRequested((current) => {
+        if (!(id in current)) return current
+        const next = { ...current }
+        delete next[id]
+        return next
+      })
     }
   }
 
@@ -592,6 +654,7 @@ function useWorkspaceCanvas({
     moving,
     peeking,
     dragging,
+    transfer,
     divide
   }
 }
@@ -599,15 +662,22 @@ function useWorkspaceCanvas({
 function PaneDivider({
   direction,
   edge,
+  label,
+  width,
   onStart,
   onDrag,
-  onEnd
+  onEnd,
+  onReset
 }: {
   direction: "ltr" | "rtl"
   edge: "start" | "end"
+  label: string
+  /** The width of the pane the divider belongs to. */
+  width: number
   onStart: () => void
   onDrag: (dx: number) => void
-  onEnd: () => void
+  onEnd: (commit: boolean) => void
+  onReset: () => void
 }): ReactElement {
   const startX = useRef<number | null>(null)
   const previousUserSelect = useRef("")
@@ -634,7 +704,7 @@ function PaneDivider({
     }
     startX.current = null
     document.body.style.userSelect = previousUserSelect.current
-    onEnd()
+    onEnd(applyPending)
   }
   useEffect(
     () => () => {
@@ -648,6 +718,24 @@ function PaneDivider({
       data-no-drag
       data-edge={edge}
       className="desktop-shell-divider"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={Math.round(width)}
+      aria-keyshortcuts="ArrowLeft ArrowRight"
+      tabIndex={0}
+      onDoubleClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        onReset()
+      }}
+      onKeyDown={(event) => {
+        if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || startX.current !== null) return
+        event.preventDefault()
+        onStart()
+        onDrag((event.key === "ArrowRight" ? 24 : -24) * (direction === "rtl" ? -1 : 1))
+        onEnd(true)
+      }}
       onPointerDown={(event) => {
         if (event.button !== 0 || startX.current !== null) return
         event.preventDefault()
@@ -1143,10 +1231,26 @@ export function DesktopWorkspace({
                       <PaneDivider
                         direction={direction}
                         edge={edge}
+                        label={labels.resizePanes}
+                        width={canvas.sizes.panes[pane.id]}
                         onStart={() => canvas.divide.start(pane.id, edge)}
                         onDrag={(dx) => canvas.divide.drag(pane.id, dx)}
-                        onEnd={canvas.divide.end}
+                        onEnd={(commit) => canvas.divide.end(pane.id, commit)}
+                        onReset={() => canvas.divide.reset(pane.id)}
                       />
+                    )}
+                    {canvas.transfer?.id === pane.id && (
+                      <div
+                        className="desktop-shell-transfer"
+                        data-active={canvas.transfer.progress === 1 || undefined}
+                        style={{ "--transfer": canvas.transfer.progress } as CSSProperties}
+                        aria-hidden
+                      >
+                        <span>
+                          <ArrowRightIcon className="size-[15px] rtl:-scale-x-100" />
+                          {canvas.transfer.progress === 1 ? labels.releaseToNextScreen : labels.pullToNextScreen}
+                        </span>
+                      </div>
                     )}
                     {pane.movable && mainActive && movableCount > 1 && !pane.hidden && !pane.maximized && (
                       <button

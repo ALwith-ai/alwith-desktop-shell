@@ -38,7 +38,10 @@ const navigationLabels = {
     page: "第 {{number}} 页",
     overview: "缩略图总览",
     campaigns: "探索 Vibémon",
-    movePane: "移动“{{title}}”"
+    movePane: "移动“{{title}}”",
+    resizePanes: "调整分屏，双击恢复等宽",
+    pullToNextScreen: "继续拖动移至下一屏",
+    releaseToNextScreen: "松开移至下一屏"
   },
   en: {
     pin: "Pin sidebar",
@@ -47,7 +50,10 @@ const navigationLabels = {
     page: "Page {{number}}",
     overview: "Overview",
     campaigns: "Explore Vibémon",
-    movePane: "Move {{title}}"
+    movePane: "Move {{title}}",
+    resizePanes: "Resize split, double-click to even it out",
+    pullToNextScreen: "Drag further to move to the next screen",
+    releaseToNextScreen: "Release to move to the next screen"
   }
 }
 /** The main window's chrome names: the sidebar toggle, canvas pagination and overview, the campaign slot and pane grips. */
