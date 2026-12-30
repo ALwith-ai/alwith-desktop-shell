@@ -2,6 +2,12 @@ import type { ReactElement } from "react"
 
 import type { DesktopUpdate, DesktopUpdaterState } from "./native.js"
 import type { DesktopUpdateLabels } from "./react.js"
+export interface DesktopUpdateFailure {
+  phase: "prepare" | "revalidate" | "install"
+  version: string
+}
+export type DesktopUpdateErrorHandler = (error: unknown, failure?: DesktopUpdateFailure) => void
+
 /** The native side of the updater; tests and other hosts may supply their own. */
 export interface DesktopUpdaterIo {
   getState: () => Promise<DesktopUpdaterState>
@@ -36,12 +42,12 @@ export interface DesktopUpdater {
   configure(hooks: DesktopUpdaterHooks): void
   setLabels(labels: DesktopUpdateLabels): void
   /** Mirrors the native state (listen, then get); with `autoPrompt` this window asks once per ready version. */
-  start(autoPrompt?: boolean): Promise<void>
+  start(autoPrompt?: boolean, onError?: DesktopUpdateErrorHandler): Promise<void>
   check(): Promise<void>
   /** Prepare, re-check the confirmed release, install. Resolves whether the install started. */
-  install(): Promise<boolean>
-  confirmInstallAndRelaunch(): Promise<boolean>
-  requestInstall(): Promise<boolean>
+  install(onError?: DesktopUpdateErrorHandler): Promise<boolean>
+  confirmInstallAndRelaunch(onError?: DesktopUpdateErrorHandler): Promise<boolean>
+  requestInstall(onError?: DesktopUpdateErrorHandler): Promise<boolean>
   dismiss(): void
 }
 /** One updater mirror over `io`; the shell's own instance backs `useDesktopUpdater`. */
@@ -57,7 +63,7 @@ export declare function desktopUpdateStatusText(state: DesktopUpdaterState, labe
 export declare function useDesktopUpdater(options?: {
   autoPrompt?: boolean
   labels?: Partial<DesktopUpdateLabels>
-  onError?: (error: unknown) => void
+  onError?: DesktopUpdateErrorHandler
 }): DesktopUpdaterSnapshot & {
   labels: DesktopUpdateLabels
   status: string
@@ -70,5 +76,5 @@ export declare function useDesktopUpdater(options?: {
 /** ALwith Desktop's update card at the foot of the navigation: progress, staging, installing, then relaunch. */
 export declare function DesktopUpdateStatus(props: {
   labels?: Partial<DesktopUpdateLabels>
-  onError?: (error: unknown) => void
+  onError?: DesktopUpdateErrorHandler
 }): ReactElement | null

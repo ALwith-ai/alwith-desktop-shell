@@ -10,7 +10,7 @@ export function createDesktopUpdater(io) {
   let snapshot = { state: { type: "uninitialized" }, busy: false, error: null, prompt: false }
   let hooks = {}
   let started = null
-  let prompting = false
+  let promptError
   let confirming = false
   let labels = desktopUpdateLabels((typeof navigator === "undefined" ? undefined : navigator.language) ?? "en")
   const prompted = new Set()
@@ -27,7 +27,7 @@ export function createDesktopUpdater(io) {
     } catch (error) {
       console.error(error)
     }
-    if (prompting) promptReady().catch(console.error)
+    if (promptError) promptReady().catch(promptError)
   }
   const start = () => {
     started ??= (async () => {
@@ -48,13 +48,15 @@ export function createDesktopUpdater(io) {
     })()
     return started
   }
-  const install = async () => {
+  const install = async (onError) => {
     const confirmed = snapshot.state
     if (confirming || snapshot.busy || confirmed.type !== "ready") return false
     set({ busy: true, error: null })
     let installed = false
+    let phase = "prepare"
     try {
       await hooks.prepare?.()
+      phase = "revalidate"
       const current = snapshot.state
       if (
         current.type !== "ready" ||
@@ -62,10 +64,12 @@ export function createDesktopUpdater(io) {
         current.update.signature !== confirmed.update.signature
       )
         throw new Error(labels.changed)
+      phase = "install"
       await io.install({ version: confirmed.update.version, signature: confirmed.update.signature })
       installed = true
     } catch (error) {
       set({ error: message(error) })
+      onError?.(error, { phase, version: confirmed.update.version })
     } finally {
       try {
         hooks.finishPreparation?.(installed)
@@ -76,7 +80,7 @@ export function createDesktopUpdater(io) {
     return installed
   }
   const questionOpen = () => confirming || snapshot.prompt || snapshot.busy
-  const confirmInstallAndRelaunch = async () => {
+  const confirmInstallAndRelaunch = async (onError) => {
     if (snapshot.state.type !== "ready" || questionOpen()) return false
     confirming = true
     try {
@@ -84,21 +88,21 @@ export function createDesktopUpdater(io) {
     } finally {
       confirming = false
     }
-    return install()
+    return install(onError)
   }
-  const requestInstall = async () => {
+  const requestInstall = async (onError) => {
     if (snapshot.state.type !== "ready" || questionOpen()) return false
     if (hooks.dialog === "custom") {
       set({ prompt: true, error: null })
       return false
     }
-    return confirmInstallAndRelaunch()
+    return confirmInstallAndRelaunch(onError)
   }
   const promptReady = async () => {
     const state = snapshot.state
     if (state.type !== "ready" || prompted.has(state.update.version)) return
     prompted.add(state.update.version)
-    await requestInstall()
+    await requestInstall(promptError)
   }
   return {
     getSnapshot: () => snapshot,
@@ -114,8 +118,8 @@ export function createDesktopUpdater(io) {
     setLabels: (next) => {
       labels = next
     },
-    start: async (autoPrompt = false) => {
-      if (autoPrompt) prompting = true
+    start: async (autoPrompt = false, onError = console.error) => {
+      if (autoPrompt) promptError = onError
       await start()
       if (autoPrompt) await promptReady()
     },
@@ -174,33 +178,33 @@ export function useDesktopUpdater({ autoPrompt = false, labels: labelOverrides, 
   const language = (typeof navigator === "undefined" ? undefined : navigator.language) ?? "en"
   const labels = { ...desktopUpdateLabels(language), ...labelOverrides }
   if (autoPrompt) updater.setLabels(labels)
-  const startErrorSink = useRef(onError)
+  const errorSink = useRef(onError)
   useLayoutEffect(() => {
-    startErrorSink.current = onError
+    errorSink.current = onError
   })
   useEffect(() => {
-    updater.start(autoPrompt).catch(startErrorSink.current)
+    updater.start(autoPrompt, (error, failure) => errorSink.current(error, failure)).catch(errorSink.current)
   }, [autoPrompt])
   const [checkErrorSink] = useState(() => onError)
   const check = useCallback(() => updater.check().catch(checkErrorSink), [checkErrorSink])
   const confirmInstallAndRelaunch = () => {
     updater.setLabels(labels)
-    return updater.confirmInstallAndRelaunch()
+    return updater.confirmInstallAndRelaunch(onError)
   }
   return {
     ...current,
     labels,
     status: desktopUpdateStatusText(current.state, labels),
     check,
-    install: updater.install,
+    install: useCallback(() => updater.install(errorSink.current), []),
     confirmInstallAndRelaunch,
-    requestInstall: updater.requestInstall,
+    requestInstall: useCallback(() => updater.requestInstall(errorSink.current), []),
     dismiss: updater.dismiss
   }
 }
 const card = "flex h-12 w-full items-center gap-2 rounded-xl border bg-card p-2 shadow-lg"
 export function DesktopUpdateStatus({ labels: labelOverrides, onError = console.error }) {
-  const { state, busy, error, labels, status, confirmInstallAndRelaunch } = useDesktopUpdater({
+  const { state, busy, labels, status, confirmInstallAndRelaunch } = useDesktopUpdater({
     autoPrompt: true,
     labels: labelOverrides,
     onError
@@ -268,50 +272,42 @@ export function DesktopUpdateStatus({ labels: labelOverrides, onError = console.
     })
   }
   if (state.type !== "ready") return null
-  return jsxs_eh6c78nj("div", {
+  return jsx_w77yafs4("div", {
     className: "flex w-full flex-col gap-1",
-    children: [
-      jsxs_eh6c78nj(Button, {
-        variant: "outline",
-        disabled: busy,
-        onClick: () => void confirmInstallAndRelaunch().catch(onError),
-        className:
-          "h-12 w-full justify-start gap-2 rounded-xl bg-card p-2 shadow-lg hover:bg-card dark:bg-card dark:hover:bg-card",
-        children: [
-          jsx_w77yafs4("span", {
-            className: "flex size-8 shrink-0 items-center justify-center",
-            children: busy
-              ? jsx_w77yafs4(LoaderCircleIcon, {
-                  className: "size-6 animate-spin"
-                })
-              : jsx_w77yafs4(RocketIcon, {
-                  className: "size-6"
-                })
-          }),
-          jsxs_eh6c78nj("span", {
-            className: "min-w-0 flex-1 truncate text-start",
-            children: [
-              jsx_w77yafs4("span", {
-                className: "block truncate text-sm font-medium text-foreground",
-                children: labels.install
-              }),
-              jsxs_eh6c78nj("span", {
-                className: "block truncate text-xs font-normal text-muted-foreground",
-                children: ["v", state.update.version]
+    children: jsxs_eh6c78nj(Button, {
+      variant: "outline",
+      disabled: busy,
+      onClick: () => void confirmInstallAndRelaunch().catch(onError),
+      className:
+        "h-12 w-full justify-start gap-2 rounded-xl bg-card p-2 shadow-lg hover:bg-card dark:bg-card dark:hover:bg-card",
+      children: [
+        jsx_w77yafs4("span", {
+          className: "flex size-8 shrink-0 items-center justify-center",
+          children: busy
+            ? jsx_w77yafs4(LoaderCircleIcon, {
+                className: "size-6 animate-spin"
               })
-            ]
-          }),
-          jsx_w77yafs4(ArrowRightIcon, {
-            className: "size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
-          })
-        ]
-      }),
-      error &&
-        jsx_w77yafs4("p", {
-          role: "alert",
-          className: "px-2 text-xs text-destructive",
-          children: error
+            : jsx_w77yafs4(RocketIcon, {
+                className: "size-6"
+              })
+        }),
+        jsxs_eh6c78nj("span", {
+          className: "min-w-0 flex-1 truncate text-start",
+          children: [
+            jsx_w77yafs4("span", {
+              className: "block truncate text-sm font-medium text-foreground",
+              children: labels.install
+            }),
+            jsxs_eh6c78nj("span", {
+              className: "block truncate text-xs font-normal text-muted-foreground",
+              children: ["v", state.update.version]
+            })
+          ]
+        }),
+        jsx_w77yafs4(ArrowRightIcon, {
+          className: "size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
         })
-    ]
+      ]
+    })
   })
 }

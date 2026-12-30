@@ -22,6 +22,12 @@ import {
 } from "../native.js"
 import { type DesktopUpdateLabels, desktopUpdateLabels } from "../status-labels.js"
 
+export interface DesktopUpdateFailure {
+  phase: "prepare" | "revalidate" | "install"
+  version: string
+}
+export type DesktopUpdateErrorHandler = (error: unknown, failure?: DesktopUpdateFailure) => void
+
 /** The native side of the updater; tests and other hosts may supply their own. */
 export interface DesktopUpdaterIo {
   getState: () => Promise<DesktopUpdaterState>
@@ -67,7 +73,7 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
   let snapshot: DesktopUpdaterSnapshot = { state: { type: "uninitialized" }, busy: false, error: null, prompt: false }
   let hooks: DesktopUpdaterHooks = {}
   let started: Promise<void> | null = null
-  let prompting = false
+  let promptError: DesktopUpdateErrorHandler | undefined
   let confirming = false
   let labels: DesktopUpdateLabels = desktopUpdateLabels(
     (typeof navigator === "undefined" ? undefined : navigator.language) ?? "en"
@@ -88,7 +94,7 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
     } catch (error) {
       console.error(error)
     }
-    if (prompting) void promptReady().catch(console.error)
+    if (promptError) void promptReady().catch(promptError)
   }
 
   const start = (): Promise<void> => {
@@ -113,14 +119,16 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
   }
 
   /** Prepare, re-check the release the user confirmed, then install it. Resolves whether it started. */
-  const install = async (): Promise<boolean> => {
+  const install = async (onError?: DesktopUpdateErrorHandler): Promise<boolean> => {
     const confirmed = snapshot.state
     if (confirming || snapshot.busy || confirmed.type !== "ready") return false
     set({ busy: true, error: null })
     let installed = false
+    let phase: DesktopUpdateFailure["phase"] = "prepare"
     try {
       await hooks.prepare?.()
       // Preparation awaited; a revalidation may have replaced the release meanwhile.
+      phase = "revalidate"
       const current = snapshot.state
       if (
         current.type !== "ready" ||
@@ -128,10 +136,12 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
         current.update.signature !== confirmed.update.signature
       )
         throw new Error(labels.changed)
+      phase = "install"
       await io.install({ version: confirmed.update.version, signature: confirmed.update.signature })
       installed = true
     } catch (error) {
       set({ error: message(error) })
+      onError?.(error, { phase, version: confirmed.update.version })
     } finally {
       try {
         hooks.finishPreparation?.(installed)
@@ -144,7 +154,7 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
 
   const questionOpen = () => confirming || snapshot.prompt || snapshot.busy
 
-  const confirmInstallAndRelaunch = async (): Promise<boolean> => {
+  const confirmInstallAndRelaunch = async (onError?: DesktopUpdateErrorHandler): Promise<boolean> => {
     if (snapshot.state.type !== "ready" || questionOpen()) return false
     confirming = true
     try {
@@ -152,24 +162,24 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
     } finally {
       confirming = false
     }
-    return install()
+    return install(onError)
   }
 
   /** Ask now: the application's dialog (`custom`) or the platform's. */
-  const requestInstall = async (): Promise<boolean> => {
+  const requestInstall = async (onError?: DesktopUpdateErrorHandler): Promise<boolean> => {
     if (snapshot.state.type !== "ready" || questionOpen()) return false
     if (hooks.dialog === "custom") {
       set({ prompt: true, error: null })
       return false
     }
-    return confirmInstallAndRelaunch()
+    return confirmInstallAndRelaunch(onError)
   }
 
   const promptReady = async (): Promise<void> => {
     const state = snapshot.state
     if (state.type !== "ready" || prompted.has(state.update.version)) return
     prompted.add(state.update.version)
-    await requestInstall()
+    await requestInstall(promptError)
   }
 
   return {
@@ -187,8 +197,8 @@ export function createDesktopUpdater(io: DesktopUpdaterIo) {
       labels = next
     },
     /** Mirrors the native state; with `autoPrompt` this window asks once per ready version. */
-    start: async (autoPrompt = false) => {
-      if (autoPrompt) prompting = true
+    start: async (autoPrompt = false, onError: DesktopUpdateErrorHandler = console.error) => {
+      if (autoPrompt) promptError = onError
       await start()
       if (autoPrompt) await promptReady()
     },
@@ -263,19 +273,19 @@ export function useDesktopUpdater({
 }: {
   autoPrompt?: boolean
   labels?: Partial<DesktopUpdateLabels>
-  onError?: (error: unknown) => void
+  onError?: DesktopUpdateErrorHandler
 } = {}) {
   const current = useSyncExternalStore(updater.subscribe, updater.getSnapshot, updater.getSnapshot)
   const language = (typeof navigator === "undefined" ? undefined : navigator.language) ?? "en"
   const labels = { ...desktopUpdateLabels(language), ...labelOverrides }
   if (autoPrompt) updater.setLabels(labels)
-  // The mirror reports to the error sink of the render that started it; a later sink does not restart it.
-  const startErrorSink = useRef(onError)
+  // Deliver each failure to the requesting window without replaying snapshot errors on remount.
+  const errorSink = useRef(onError)
   useLayoutEffect(() => {
-    startErrorSink.current = onError
+    errorSink.current = onError
   })
   useEffect(() => {
-    updater.start(autoPrompt).catch(startErrorSink.current)
+    updater.start(autoPrompt, (error, failure) => errorSink.current(error, failure)).catch(errorSink.current)
     // Labels and the error sink are read when the prompt opens; they do not restart the mirror.
   }, [autoPrompt])
   // `check` keeps its identity and the error sink of the first render.
@@ -284,16 +294,16 @@ export function useDesktopUpdater({
   // The labels are rebuilt on every render, so this callback is too.
   const confirmInstallAndRelaunch = () => {
     updater.setLabels(labels)
-    return updater.confirmInstallAndRelaunch()
+    return updater.confirmInstallAndRelaunch(onError)
   }
   return {
     ...current,
     labels,
     status: desktopUpdateStatusText(current.state, labels),
     check,
-    install: updater.install,
+    install: useCallback(() => updater.install(errorSink.current), []),
     confirmInstallAndRelaunch,
-    requestInstall: updater.requestInstall,
+    requestInstall: useCallback(() => updater.requestInstall(errorSink.current), []),
     dismiss: updater.dismiss
   }
 }
@@ -306,9 +316,9 @@ export function DesktopUpdateStatus({
   onError = console.error
 }: {
   labels?: Partial<DesktopUpdateLabels>
-  onError?: (error: unknown) => void
+  onError?: DesktopUpdateErrorHandler
 }): ReactElement | null {
-  const { state, busy, error, labels, status, confirmInstallAndRelaunch } = useDesktopUpdater({
+  const { state, busy, labels, status, confirmInstallAndRelaunch } = useDesktopUpdater({
     autoPrompt: true,
     labels: labelOverrides,
     onError
@@ -375,11 +385,6 @@ export function DesktopUpdateStatus({
         </span>
         <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
       </Button>
-      {error && (
-        <p role="alert" className="px-2 text-xs text-destructive">
-          {error}
-        </p>
-      )}
     </div>
   )
 }
